@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ウーパー・オデッセイ 〜碧の水晶宮〜 (3D水中RPG)</title>
+  <title>ウーパー・オデッセイ 〜ソチミルコ湖を救え！〜 (3D環境RPG)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
@@ -72,7 +72,7 @@
       <div class="hud-center-top">
         <div class="area-banner" id="area-banner">はじまりの浅瀬</div>
         <div class="boss-bar-wrap hidden" id="boss-bar-wrap">
-          <div class="boss-name" id="boss-name">深淵のランタン・リヴァイアサン</div>
+          <div class="boss-name" id="boss-name">汚染と温暖化の化身 ヘドロ・リヴァイアサン</div>
           <div class="boss-track">
             <div class="boss-fill" id="boss-fill"></div>
           </div>
@@ -99,7 +99,7 @@
         <button class="skill-slot" id="skill-attack" data-skill="attack">
           <span class="skill-key">クリック / J</span>
           <span class="skill-icon">🫧</span>
-          <span class="skill-name">バブル弾</span>
+          <span class="skill-name">浄化バブル</span>
           <span class="skill-cost">MP 0</span>
         </button>
         <button class="skill-slot" id="skill-dash" data-skill="dash">
@@ -153,7 +153,7 @@
     <!-- 冒険の記録（ストーリーログ）モーダル -->
     <div id="story-log-modal" class="overlay-screen hidden">
       <div class="glass-card log-card">
-        <h2 class="modal-title">📖 冒険の記録 〜碧の記憶〜</h2>
+        <h2 class="modal-title">📖 環境と冒険の記録 〜ソチミルコ再生記〜</h2>
         <div class="log-list" id="story-log-list">
           <p class="log-empty">まだ記録された記憶はありません。</p>
         </div>
@@ -210,14 +210,14 @@
     <!-- タイトル画面 -->
     <main id="title-screen" class="overlay-screen">
       <div class="glass-card title-card">
-        <div class="title-badge">3D STORY &amp; UNDERWATER RPG</div>
+        <div class="title-badge">3D ECO STORY RPG</div>
         <h1 class="game-title">
           ウーパー・オデッセイ
-          <span class="game-subtitle">〜 忘却の海と碧の記憶 〜</span>
+          <span class="game-subtitle">〜 ソチミルコ湖を救え！碧の自然再生ストーリー 〜</span>
         </h1>
         <p class="title-desc">
-          砕け散った3つの「碧の水晶」に封じられた記憶を辿り、<br />
-          海の仲間たちと出会いながら、哀しみに囚われた守護神を救う3DストーリーRPG。
+          絶滅の危機にあるウーパールーパーの故郷「ソチミルコ湖」を守るため、<br />
+          プラごみ汚染・外来種・水温上昇に立ち向かい、美しい水辺を取り戻す3DストーリーRPG。
         </p>
 
         <div class="morph-section">
@@ -256,14 +256,14 @@
     <!-- エンディング／ゲームオーバー画面 -->
     <section id="ending-screen" class="overlay-screen hidden">
       <div class="glass-card ending-card">
-        <div class="title-badge" id="ending-badge">QUEST COMPLETE</div>
-        <h2 class="ending-title" id="ending-title">碧の水晶宮に光が戻った！</h2>
+        <div class="title-badge" id="ending-badge">ECO QUEST COMPLETE</div>
+        <h2 class="ending-title" id="ending-title">ソチミルコ湖に透明な水が戻った！</h2>
         <p class="ending-desc" id="ending-desc">
-          深淵のランタン・リヴァイアサンは穏やかな眠りにつき、ルミナ・アクアに再び美しい光が満ちました。
+          汚染の渦「ヘドロ・リヴァイアサン」は浄化され、チナンパの水草と冷たい湧き水が蘇りました。ウーパールーパーたちの未来は、これからも守られていきます。
         </p>
         <div class="ending-stats">
           <div class="stat-box"><span>到達レベル</span><strong id="end-level">Lv.1</strong></div>
-          <div class="stat-box"><span>討伐数</span><strong id="end-kills">0</strong></div>
+          <div class="stat-box"><span>浄化した数</span><strong id="end-kills">0</strong></div>
           <div class="stat-box"><span>クリアタイム</span><strong id="end-time">0:00</strong></div>
         </div>
         <div class="ending-actions">

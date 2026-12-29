@@ -18,11 +18,11 @@ export function getTerrainHeight(x, z) {
 
 export function getAreaName(x, z) {
   const dist = Math.hypot(x, z);
-  if (dist < 18) return 'はじまりの浅瀬（癒やしの泉）';
-  if (x >= 0 && z < 0) return 'サンゴの庭園';
-  if (x < 0 && z < 0) return '古代の沈没遺跡';
-  if (x >= 0 && z >= 0) return '光るクリスタル洞窟';
-  return '深淵の祭壇（ボス領域）';
+  if (dist < 18) return 'はじまりの湧き水（保護区）';
+  if (x >= 0 && z < 0) return 'チナンパの水草運河（プラごみ汚染）';
+  if (x < 0 && z < 0) return '古の石門（外来種エリア）';
+  if (x >= 0 && z >= 0) return '冷たい湧き水の洞窟（水温上昇）';
+  return 'ヘドロの澱み（汚染源）';
 }
 
 export class World3D {
@@ -179,14 +179,14 @@ export class World3D {
     const npcDefs = [
       {
         id: 'mio',
-        name: '歌姫ミオ',
+        name: '水草守ミオ',
         sceneKey: 'npc_mio',
         morph: 'leucistic',
         x: 24,
         z: -24,
-        markerColor: 0xff9ebb,
+        markerColor: 0x7ef2c9,
         rewardType: 'heal',
-        rewardText: '🌸 ミオの優しい歌声でHP・MPが全回復した！'
+        rewardText: '🌿 ミオのチナンパ水草の恵みでHP・MPが全回復した！'
       },
       {
         id: 'nox',
@@ -198,11 +198,11 @@ export class World3D {
         markerColor: 0x7ef2ff,
         rewardType: 'pearls',
         rewardAmount: 40,
-        rewardText: '📜 ノクスから古代の真珠を40個もらった！'
+        rewardText: '📜 ノクスから運河の真珠を40個もらった！'
       },
       {
         id: 'sora',
-        name: '星見ソラ',
+        name: '泉守ソラ',
         sceneKey: 'npc_sora',
         morph: 'golden',
         x: 26,
@@ -210,7 +210,7 @@ export class World3D {
         markerColor: 0xffd166,
         rewardType: 'atk',
         rewardAmount: 4,
-        rewardText: '⭐ ソラの星屑のお守りで攻撃力が +4 アップ！'
+        rewardText: '💧 ソラの涼風のお守りで浄化力（攻撃力）が +4 アップ！'
       }
     ];
 
@@ -356,11 +356,11 @@ export class World3D {
   }
 
   _buildAquaCrystals() {
-    // クエスト目標の「碧の水晶」3つ
+    // クエスト目標の「自然再生の水晶」3つ
     const locs = [
-      { name: 'サンゴの水晶', x: 46, z: -42, color: 0x5ce1e6 },
-      { name: '遺跡の水晶', x: -46, z: -42, color: 0x7ef2c9 },
-      { name: '洞窟の水晶', x: 48, z: 42, color: 0x9b8cff }
+      { name: '浄化の水晶', x: 46, z: -42, color: 0x5ce1e6 },
+      { name: '共生の水晶', x: -46, z: -42, color: 0x7ef2c9 },
+      { name: '湧き水の水晶', x: 48, z: 42, color: 0x9b8cff }
     ];
 
     locs.forEach((loc, idx) => {

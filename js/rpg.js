@@ -348,7 +348,7 @@ function damageEnemy(enemy, amount) {
     stats.exp += enemy.exp;
     stats.pearls += enemy.pearls;
     spawnBurst(enemy.pos, 0xffd166, enemy.isBoss ? 30 : 14);
-    showToast(`${enemy.name} を倒した！ EXP+${enemy.exp} 🫧+${enemy.pearls}`, '#ffe08a');
+    showToast(`✨ ${enemy.name} を浄化した！ EXP+${enemy.exp} 🫧+${enemy.pearls}`, '#ffe08a');
     checkLevelUp();
 
     if (enemy.isBoss) {
@@ -457,11 +457,11 @@ function openNpcModal() {
   gameState = 'modal';
   npcModal.classList.remove('hidden');
   if (bossDefeated) {
-    npcDialogue.textContent = 'おお、見事リヴァイアサンを鎮めてくれたのじゃな！ルミナ・アクアは再び安らぎの海になったぞ。これからも自由に泳いで楽しむがよい。';
+    npcDialogue.textContent = 'おお、見事ヘドロ・リヴァイアサンを浄化してソチミルコ湖を救ってくれたのじゃな！これからもチナンパの恵みと湧き水を大切に守っていこう。';
   } else if (crystalsCollected >= 3) {
-    npcDialogue.textContent = '3つの碧の水晶が揃ったのじゃな！南西の「深淵の祭壇」の封印が解けておる。十分に強くなってからリヴァイアサンに挑むのじゃ！';
+    npcDialogue.textContent = '3つの再生水晶が揃ったのじゃな！南西「ヘドロの澱み」の汚染バリアが解けておる。十分に浄化の力を高めてから挑むのじゃ！';
   } else {
-    npcDialogue.textContent = `ようこそ、若きウーパーよ。ミニマップの青い印を頼りに、あと ${3 - crystalsCollected} つの「碧の水晶」を集めておくれ。真珠があればここで力を授けよう。`;
+    npcDialogue.textContent = `ようこそ、若きウーパーよ。ミニマップの青い印を頼りに、あと ${3 - crystalsCollected} つの「再生の水晶」を取り戻しておくれ。真珠があれば浄化の力を強めてやろう。`;
   }
   syncShopUI();
 }
@@ -512,19 +512,19 @@ function updateHud() {
 
   if (bossDefeated) {
     questChapter.textContent = 'EPILOGUE';
-    questText.textContent = '✨ 光が戻った海を自由に泳ごう';
+    questText.textContent = '✨ 蘇ったソチミルコ湖を自由に泳ごう';
   } else if (crystalsCollected === 0) {
     questChapter.textContent = 'CHAPTER 1';
-    questText.textContent = 'サンゴの庭園でミオと水晶を探そう (0/3)';
+    questText.textContent = '北東のチナンパ運河でミオと浄化の水晶を探そう (0/3)';
   } else if (crystalsCollected === 1) {
     questChapter.textContent = 'CHAPTER 2';
-    questText.textContent = '北西の沈没遺跡でノクスと水晶を探そう (1/3)';
+    questText.textContent = '北西の古の石門でノクスと共生の水晶を探そう (1/3)';
   } else if (crystalsCollected === 2) {
     questChapter.textContent = 'CHAPTER 3';
-    questText.textContent = '南東のクリスタル洞窟で最後の水晶を探そう (2/3)';
+    questText.textContent = '南東の湧き水洞窟でソラと湧き水の水晶を探そう (2/3)';
   } else {
     questChapter.textContent = 'FINAL CHAPTER';
-    questText.textContent = '南西「深淵の祭壇」でリヴァイアサンを救おう！';
+    questText.textContent = '南西「ヘドロの澱み」で汚染源を浄化しよう！';
   }
 
   // スキル3解放
@@ -707,7 +707,7 @@ btnStart.addEventListener('click', () => {
   btnStoryLog.classList.remove('hidden');
   updateHud();
   story.play('prologue', () => {
-    showToast('🌸 まずは北東の「サンゴの庭園」を目指そう！', '#7ef2ff');
+    showToast('🌿 まずは北東「チナンパの水草運河」でミオに会おう！', '#7ef2ff');
   });
 });
 
@@ -908,11 +908,11 @@ function animate() {
 
         const isThird = crystalsCollected === 3;
         story.play(`crystal_${c.id}`, () => {
-          showToast(`🔮 「${c.name}」の記憶を取り戻した！ (${crystalsCollected}/3)`, '#7ef2ff');
+          showToast(`💎 「${c.name}」の力を取り戻した！ (${crystalsCollected}/3)`, '#7ef2ff');
           if (isThird) {
             world.unlockBossBarrier();
             story.play('seal_broken', () => {
-              showToast('⚡ 深淵の祭壇の封印が解かれた！南西へ向かおう！', '#ff9ebb');
+              showToast('⚡ 南西「ヘドロの澱み」の汚染バリアが解かれた！', '#ff9ebb');
             });
           }
         });

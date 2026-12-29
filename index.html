@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ウーパー・オデッセイ 〜ソチミルコ湖を救え！〜 (3D環境RPG)</title>
+  <title>ウーパー・クラフター 〜ソチミルコ湖テラフォーミング〜</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="crafter.css" />
   <script type="importmap">
     {
       "imports": {
@@ -21,259 +21,163 @@
     <div id="canvas-container"></div>
     <div class="water-vignette" aria-hidden="true"></div>
 
-    <!-- 常設コントロール -->
-    <div class="top-right-controls">
-      <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF" aria-label="サウンド切替">🔊</button>
-      <button id="btn-story-log" class="icon-btn hidden" title="冒険の記録（ストーリー）" aria-label="冒険の記録">📖</button>
-      <button id="btn-help" class="icon-btn hidden" title="操作ガイド" aria-label="操作ガイド">❓</button>
+    <!-- 右上コントロール -->
+    <div class="top-controls">
+      <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF">🔊</button>
+      <button id="btn-comms" class="icon-btn hidden" title="受信メッセージ">📡</button>
+      <button id="btn-help" class="icon-btn hidden" title="操作ガイド">❓</button>
     </div>
 
-    <!-- RPG HUD -->
+    <!-- HUD -->
     <div id="hud" class="hud hidden">
-      <!-- 左上：ステータス＆クエスト -->
+      <!-- 左上：酸素・電力・インベントリ -->
       <div class="hud-left">
-        <div class="status-card">
-          <div class="status-top">
-            <div class="level-badge">Lv.<span id="hud-level">1</span></div>
-            <div class="player-name" id="hud-morph-name">リューシ</div>
-            <div class="pearl-count">🫧 <span id="hud-pearls">0</span></div>
+        <div class="panel vital-panel">
+          <div class="vital-row">
+            <span class="vital-label o2-color">🫧 O2</span>
+            <div class="bar-track"><div class="bar-fill o2-fill" id="o2-fill"></div></div>
+            <span class="vital-val" id="o2-text">100%</span>
           </div>
-
-          <div class="bar-row">
-            <span class="bar-label hp-label">HP</span>
-            <div class="bar-track"><div class="bar-fill hp-fill" id="hp-fill"></div></div>
-            <span class="bar-num" id="hp-text">100/100</span>
-          </div>
-          <div class="bar-row">
-            <span class="bar-label mp-label">MP</span>
-            <div class="bar-track"><div class="bar-fill mp-fill" id="mp-fill"></div></div>
-            <span class="bar-num" id="mp-text">50/50</span>
-          </div>
-          <div class="bar-row exp-row">
-            <span class="bar-label exp-label">EXP</span>
-            <div class="bar-track"><div class="bar-fill exp-fill" id="exp-fill"></div></div>
-            <span class="bar-num" id="exp-text">0/40</span>
+          <div class="vital-row">
+            <span class="vital-label pwr-color">⚡ 電力</span>
+            <div class="power-text" id="power-text">10 / 10 kW</div>
+            <span class="power-badge ok" id="power-badge">正常</span>
           </div>
         </div>
 
-        <div class="quest-card">
-          <div class="quest-chapter" id="quest-chapter">PROLOGUE</div>
-          <div class="quest-title">🔮 現在の目的</div>
-          <div class="quest-text" id="quest-text">長老ルミナスの話を聞こう</div>
-          <div class="crystal-slots" id="crystal-slots">
-            <span class="c-slot" data-idx="0">◇</span>
-            <span class="c-slot" data-idx="1">◇</span>
-            <span class="c-slot" data-idx="2">◇</span>
+        <div class="panel inv-panel">
+          <div class="panel-title">🎒 採取した資源</div>
+          <div class="inv-grid">
+            <div class="inv-item"><span>♻️ プラ</span><strong id="inv-plastic">0</strong></div>
+            <div class="inv-item"><span>🪨 鉱石</span><strong id="inv-mineral">0</strong></div>
+            <div class="inv-item"><span>🌱 種</span><strong id="inv-seed">0</strong></div>
+            <div class="inv-item"><span>💎 水晶</span><strong id="inv-crystal">0</strong></div>
+            <div class="inv-item"><span>🔋 コア</span><strong id="inv-core">0</strong></div>
           </div>
         </div>
       </div>
 
-      <!-- 中央上：ボスHPバー＆エリア名 -->
-      <div class="hud-center-top">
-        <div class="area-banner" id="area-banner">はじまりの浅瀬</div>
-        <div class="boss-bar-wrap hidden" id="boss-bar-wrap">
-          <div class="boss-name" id="boss-name">汚染と温暖化の化身 ヘドロ・リヴァイアサン</div>
-          <div class="boss-track">
-            <div class="boss-fill" id="boss-fill"></div>
+      <!-- 右上：テラフォーミング指数 (LTI) パネル -->
+      <div class="hud-right">
+        <div class="panel lti-panel">
+          <div class="lti-stage-badge" id="lti-stage">STAGE 0: 濁った汚染湖</div>
+          <div class="lti-main">
+            <span class="lti-label">LTI (湖再生指数)</span>
+            <strong class="lti-value" id="lti-value">0.0</strong>
+            <span class="lti-rate" id="lti-rate">+0.0 /秒</span>
           </div>
+          <div class="lti-progress-track">
+            <div class="lti-progress-fill" id="lti-progress-fill"></div>
+          </div>
+          <div class="lti-next" id="lti-next">次の変化: 澄み始める運河 (150 LTI)</div>
+
+          <div class="metrics-grid">
+            <div class="metric-row"><span>💧 水質浄化</span><strong id="m-purify">0.0</strong></div>
+            <div class="metric-row"><span>🫧 溶存酸素</span><strong id="m-oxygen">0.0</strong></div>
+            <div class="metric-row"><span>❄️ 水温冷却</span><strong id="m-cooling">0.0</strong></div>
+            <div class="metric-row"><span>🌿 生態系</span><strong id="m-biomass">0.0</strong></div>
+          </div>
+          <div class="next-unlock" id="next-unlock">🔓 次解放: チナンパ浮島 (80 LTI)</div>
         </div>
       </div>
 
-      <!-- 右上：ミニマップ -->
-      <div class="minimap-wrap">
-        <canvas id="minimap-canvas" width="144" height="144"></canvas>
-        <div class="minimap-legend">
-          <span><i class="dot dot-crystal"></i>水晶</span>
-          <span><i class="dot dot-npc"></i>仲間</span>
-          <span><i class="dot dot-boss"></i>ボス</span>
-          <span><i class="dot dot-chest"></i>宝箱</span>
-        </div>
+      <!-- 中央：ターゲット案内・建築モード表示・トースト -->
+      <div class="center-prompt hidden" id="center-prompt">[クリック / F] 採取する</div>
+      <div class="build-mode-banner hidden" id="build-mode-banner">
+        🛠️ 建築モード: <strong id="build-selected-name">水流タービン</strong> — 左クリックで配置 / 右クリック・Escで解除
       </div>
+      <div class="toast-stack" id="toast-stack"></div>
 
-      <!-- 中央下：インタラクト案内・メッセージログ -->
-      <div class="interact-prompt hidden" id="interact-prompt">[E] 調べる</div>
-      <div class="toast-log" id="toast-log"></div>
-
-      <!-- 下部：スキルバー -->
-      <div class="skill-bar">
-        <button class="skill-slot" id="skill-attack" data-skill="attack">
-          <span class="skill-key">クリック / J</span>
-          <span class="skill-icon">🫧</span>
-          <span class="skill-name">浄化バブル</span>
-          <span class="skill-cost">MP 0</span>
-        </button>
-        <button class="skill-slot" id="skill-dash" data-skill="dash">
-          <span class="skill-key">1 / 右クリック</span>
-          <span class="skill-icon">🌀</span>
-          <span class="skill-name">水流ダッシュ</span>
-          <span class="skill-cost">MP 10</span>
-          <div class="skill-cd" id="cd-dash"></div>
-        </button>
-        <button class="skill-slot" id="skill-heal" data-skill="heal">
-          <span class="skill-key">2 / L</span>
-          <span class="skill-icon">✨</span>
-          <span class="skill-name">ルミナヒール</span>
-          <span class="skill-cost">MP 18</span>
-          <div class="skill-cd" id="cd-heal"></div>
-        </button>
-        <button class="skill-slot locked" id="skill-nova" data-skill="nova">
-          <span class="skill-key">3 / U</span>
-          <span class="skill-icon">🌊</span>
-          <span class="skill-name">タイダルノヴァ</span>
-          <span class="skill-cost" id="nova-cost">Lv3解放</span>
-          <div class="skill-cd" id="cd-nova"></div>
-        </button>
-      </div>
+      <!-- 下部：クラフト＆建築ツールバー -->
+      <div class="build-bar" id="build-bar"></div>
     </div>
 
-    <!-- チャプタータイトル演出バナー -->
-    <div id="chapter-banner" class="chapter-banner hidden" aria-live="polite">
-      <div class="chapter-banner-sub" id="chapter-banner-sub">CHAPTER 1</div>
-      <div class="chapter-banner-title" id="chapter-banner-title">サンゴの庭園と歌う少女</div>
-    </div>
-
-    <!-- ストーリー会話ダイアログ -->
-    <div id="story-box" class="story-overlay hidden">
-      <div class="story-backdrop" id="story-backdrop"></div>
-      <div class="story-dialog" id="story-dialog">
-        <div class="story-portrait" id="story-portrait">🫧</div>
-        <div class="story-body">
-          <div class="story-header">
-            <span class="story-speaker" id="story-speaker">長老ルミナス</span>
-            <span class="story-tag hidden" id="story-tag">記憶の回想</span>
-            <button class="story-skip-btn" id="btn-story-skip" type="button">スキップ ⏭</button>
-          </div>
-          <p class="story-text" id="story-text"></p>
-          <div class="story-choices hidden" id="story-choices"></div>
-          <div class="story-next-hint" id="story-next-hint">クリック / Space / Enter で次へ ▼</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 冒険の記録（ストーリーログ）モーダル -->
-    <div id="story-log-modal" class="overlay-screen hidden">
-      <div class="glass-card log-card">
-        <h2 class="modal-title">📖 環境と冒険の記録 〜ソチミルコ再生記〜</h2>
-        <div class="log-list" id="story-log-list">
-          <p class="log-empty">まだ記録された記憶はありません。</p>
-        </div>
-        <button class="primary-btn" id="btn-close-log">閉じる</button>
-      </div>
-    </div>
-
-    <!-- NPC会話・ショップモーダル -->
-    <div id="npc-modal" class="overlay-screen hidden">
-      <div class="glass-card npc-card">
-        <div class="npc-header">🧙‍♂️ 長老ウーパー</div>
-        <p class="npc-dialogue" id="npc-dialogue">
-          ようこそ、若きウーパーよ。ルミナ・アクアに散らばった3つの「碧の水晶」を集め、南西の深淵に眠るリヴァイアサンを鎮めておくれ。
-        </p>
-        <div class="npc-shop">
-          <div class="shop-title">真珠でパワーアップ（所持: <strong id="shop-pearls">0</strong> 🫧）</div>
-          <div class="shop-items">
-            <button class="shop-btn" id="buy-atk">
-              <span>⚔️ 攻撃力 +5</span>
-              <span class="shop-price" id="price-atk">30 🫧</span>
-            </button>
-            <button class="shop-btn" id="buy-hp">
-              <span>💖 最大HP +25 & 全回復</span>
-              <span class="shop-price" id="price-hp">30 🫧</span>
-            </button>
-            <button class="shop-btn" id="buy-mp">
-              <span>💧 最大MP +15 & 全回復</span>
-              <span class="shop-price" id="price-mp">25 🫧</span>
-            </button>
-          </div>
-        </div>
-        <button class="primary-btn" id="btn-close-npc">冒険へ戻る (E / Esc)</button>
+    <!-- 通信メッセージモーダル -->
+    <div id="comms-modal" class="overlay hidden">
+      <div class="glass-card comms-card">
+        <h2 class="modal-title">📡 ソチミルコ保護通信ログ</h2>
+        <div class="comms-list" id="comms-list"></div>
+        <button class="primary-btn" id="btn-close-comms">閉じる</button>
       </div>
     </div>
 
     <!-- 操作ガイドモーダル -->
-    <div id="help-modal" class="overlay-screen hidden">
+    <div id="help-modal" class="overlay hidden">
       <div class="glass-card help-card">
-        <h2 class="modal-title">🎮 操作ガイド</h2>
-        <div class="howto-grid">
-          <div><strong>W / A / S / D（矢印）</strong></div><div>水中を泳ぐ</div>
-          <div><strong>Space / Shift(C)</strong></div><div>浮上 / 潜行（上下移動）</div>
-          <div><strong>Q / E またはドラッグ</strong></div><div>カメラを左右に回転</div>
-          <div><strong>左クリック / J</strong></div><div>アクアバブル弾で攻撃</div>
-          <div><strong>右クリック / 1</strong></div><div>水流ダッシュ（突進＆回避）</div>
-          <div><strong>2 / L</strong></div><div>ルミナヒール（HP回復）</div>
-          <div><strong>3 / U</strong></div><div>タイダルノヴァ（Lv3解放・大技）</div>
-          <div><strong>F / Enter</strong></div><div>宝箱を開ける・長老と話す</div>
+        <h2 class="modal-title">🎮 ウーパー・クラフター 操作ガイド</h2>
+        <div class="help-grid">
+          <div><strong>W / A / S / D（矢印）</strong></div><div>3D水中を泳ぐ</div>
+          <div><strong>Space / Shift(C)</strong></div><div>浮上 / 潜行</div>
+          <div><strong>Q / E または右ドラッグ</strong></div><div>カメラを回転</div>
+          <div><strong>左クリック / F</strong></div><div>目の前の資源を吸引採取</div>
+          <div><strong>1〜7 / 下部バー</strong></div><div>設備を選んで建築モードへ</div>
+          <div><strong>建築中に左クリック</strong></div><div>3D空間に設備を建設</div>
+          <div><strong>右クリック / Esc</strong></div><div>建築モード解除</div>
         </div>
-        <button class="primary-btn" id="btn-close-help">閉じる</button>
+        <div class="help-tip">
+          💡 <strong>酸素（O2）</strong>が減ったら水面へ浮上するか、中央の保護拠点・エアレーター・保護ドームの近くへ戻ると回復します！
+        </div>
+        <div class="help-actions">
+          <button class="primary-btn" id="btn-close-help">閉じる</button>
+          <button class="danger-btn" id="btn-reset-save">セーブデータをリセット</button>
+        </div>
       </div>
     </div>
 
     <!-- タイトル画面 -->
-    <main id="title-screen" class="overlay-screen">
+    <main id="title-screen" class="overlay">
       <div class="glass-card title-card">
-        <div class="title-badge">3D ECO STORY RPG</div>
+        <div class="title-badge">3D UNDERWATER TERRAFORMING</div>
         <h1 class="game-title">
-          ウーパー・オデッセイ
-          <span class="game-subtitle">〜 ソチミルコ湖を救え！碧の自然再生ストーリー 〜</span>
+          ウーパー・クラフター
+          <span class="game-subtitle">〜 ソチミルコ湖テラフォーミング計画 〜</span>
         </h1>
         <p class="title-desc">
-          絶滅の危機にあるウーパールーパーの故郷「ソチミルコ湖」を守るため、<br />
-          プラごみ汚染・外来種・水温上昇に立ち向かい、美しい水辺を取り戻す3DストーリーRPG。
+          濁って荒れ果てたソチミルコ湖を、資源採取とクラフト＆建築でゼロから再生！<br />
+          LTI（湖再生指数）を上げると、水の色・光・水草・仲間ウーパーがリアルタイムに蘇ります。
         </p>
 
         <div class="morph-section">
           <div class="section-label">主人公ウーパーを選ぶ</div>
           <div class="morph-selector">
             <button class="morph-btn active" data-morph="leucistic">
-              <span class="morph-swatch swatch-leucistic"></span>
-              <span>リューシ</span>
+              <span class="morph-swatch swatch-leucistic"></span><span>リューシ</span>
             </button>
             <button class="morph-btn" data-morph="golden">
-              <span class="morph-swatch swatch-golden"></span>
-              <span>ゴールデン</span>
+              <span class="morph-swatch swatch-golden"></span><span>ゴールデン</span>
             </button>
             <button class="morph-btn" data-morph="marble">
-              <span class="morph-swatch swatch-marble"></span>
-              <span>マーブル</span>
+              <span class="morph-swatch swatch-marble"></span><span>マーブル</span>
             </button>
             <button class="morph-btn" data-morph="black">
-              <span class="morph-swatch swatch-black"></span>
-              <span>ブラック</span>
+              <span class="morph-swatch swatch-black"></span><span>ブラック</span>
             </button>
           </div>
         </div>
 
-        <div class="title-controls-hint">
-          <span>🏊 WASD: 泳ぐ</span>
-          <span>⬆️ Space / Shift: 浮上・潜行</span>
-          <span>🫧 クリック: 攻撃</span>
-          <span>🖱️ ドラッグ / Q・E: 視点</span>
+        <div class="title-actions">
+          <button id="btn-start" class="primary-btn">テラフォーミングをはじめる</button>
+          <a href="rpg.html" class="secondary-link">⚔️ 前作「3D環境ストーリーRPG版」を遊ぶ</a>
         </div>
-
-        <button id="btn-start" class="primary-btn">冒険をはじめる</button>
       </div>
     </main>
 
-    <!-- エンディング／ゲームオーバー画面 -->
-    <section id="ending-screen" class="overlay-screen hidden">
-      <div class="glass-card ending-card">
-        <div class="title-badge" id="ending-badge">ECO QUEST COMPLETE</div>
-        <h2 class="ending-title" id="ending-title">ソチミルコ湖に透明な水が戻った！</h2>
-        <p class="ending-desc" id="ending-desc">
-          汚染の渦「ヘドロ・リヴァイアサン」は浄化され、チナンパの水草と冷たい湧き水が蘇りました。ウーパールーパーたちの未来は、これからも守られていきます。
+    <!-- テラフォーミング完了祝福モーダル -->
+    <div id="victory-modal" class="overlay hidden">
+      <div class="glass-card victory-card">
+        <div class="title-badge">TERRAFORMING COMPLETE!</div>
+        <h2 class="victory-title">🌈 ソチミルコ湖が「碧の楽園」へ蘇った！</h2>
+        <p class="victory-desc">
+          あなたのクラフトと環境再生の力で、濁っていた湖は透き通るエメラルドブルーに生まれ変わりました！<br />
+          水草が揺れ、野生の仲間ウーパールーパーたちが安心して泳ぎ回っています。
         </p>
-        <div class="ending-stats">
-          <div class="stat-box"><span>到達レベル</span><strong id="end-level">Lv.1</strong></div>
-          <div class="stat-box"><span>浄化した数</span><strong id="end-kills">0</strong></div>
-          <div class="stat-box"><span>クリアタイム</span><strong id="end-time">0:00</strong></div>
-        </div>
-        <div class="ending-actions">
-          <button id="btn-continue" class="primary-btn">世界を泳ぎ続ける</button>
-          <button id="btn-restart" class="secondary-btn">はじめから遊ぶ</button>
+        <div class="victory-actions">
+          <button class="primary-btn" id="btn-keep-building">このまま湖づくりを続ける</button>
         </div>
       </div>
-    </section>
+    </div>
   </div>
 
-  <script type="module" src="js/rpg.js"></script>
+  <script type="module" src="js/crafter.js"></script>
 </body>
 </html>

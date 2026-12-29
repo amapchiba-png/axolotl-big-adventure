@@ -1,94 +1,104 @@
 import * as THREE from 'three';
 import { SoundManager } from './sound.js';
-import { Axolotl3D } from './axolotl3d.js';
 import {
-  CrafterWorld3D,
-  LAKE_RADIUS,
-  WATER_TOP_Y,
-  getFloorY,
+  PlanetWorld3D,
+  PLANET_RADIUS,
+  getTerrainY,
   RESOURCE_DEFS,
   BUILDINGS,
   createBuildingMesh
-} from './crafter-world.js';
+} from './planet-world.js';
+import { OnlineManager } from './online.js';
 
-const SAVE_KEY = 'axolotl_crafter_save_v1';
+const SAVE_KEY = 'axolotl_planet_crafter_v2';
 
 const STAGES = [
   {
     idx: 0,
-    minLti: 0,
-    name: 'STAGE 0: 濁った汚染湖',
-    nextName: '澄み始める運河',
-    nextLti: 150,
-    commTitle: '📡 長老ルミナスより（任務開始）',
-    commBody: 'ようこそソチミルコ湖再生計画へ！まずは周囲の「♻️プラ欠片」や「🪨鉱石」を採取し、「🫧エアレーター」や「💧プラ浄化機」を建ててLTI（湖再生指数）を上げよう。電力が足りなくなったら「🌀水流タービン」を建てるのじゃ！'
+    minTi: 0,
+    name: 'STAGE 0: 荒涼とした赤い惑星',
+    nextName: '青い空の誕生',
+    nextTi: 160,
+    commTitle: '📡 地球脱出船より（惑星アクア・ノヴァ着陸）',
+    commBody: '地球から無事脱出し、新天地「アクア・ノヴァ」に着陸したぞ！ここはまだ水も酸素もない乾いた星だ。まずは「⚙️チタン」「❄️氷塊」「🫧酸素鉱」を集め、「🌀風力タービン」「🔥氷融解ヒーター」「🫧大気酸素機」を建てて星を温めよう！'
   },
   {
     idx: 1,
-    minLti: 150,
-    name: 'STAGE 1: 澄み始める運河',
-    nextName: '水草の芽吹き',
-    nextLti: 500,
-    commTitle: '📡 水草守ミオより（水質改善！）',
-    commBody: '見て！湖の濁りが少しずつ晴れて、水面から光が差し込み始めたよ！次は「🌱水草の種」を集めて伝統浮島「🌿チナンパ浮島」を作ってみて。生態系（Biomass）が一気に伸びるよ！'
+    minTi: 160,
+    name: 'STAGE 1: 青い空の誕生',
+    nextName: '恵みの雨と湖の誕生',
+    nextTi: 520,
+    commTitle: '📡 開拓本部より（大気と青い空！）',
+    commBody: '空が赤茶色から青く変わり始めた！次は「💧大気凝縮機」を建てて水量を増やそう。もうすぐ雨が降り出し、低いクレーター盆地に本物の「湖」が誕生するぞ！'
   },
   {
     idx: 2,
-    minLti: 500,
-    name: 'STAGE 2: 水草の芽吹き',
-    nextName: 'チナンパの復活',
-    nextLti: 1200,
-    commTitle: '📡 泉守ソラより（水草が復活！）',
-    commBody: 'すごいよ！湖底から緑の水草が次々と芽吹いて揺れている！遠方の深場にある「💎清流クリスタル」や「🔋希少コア」を集めて、「❄️湧き水クーラー」や「☀️ソーラーブイ」を建てて水温を下げよう！'
+    minTi: 520,
+    name: 'STAGE 2: 恵みの雨と湖の誕生',
+    nextName: '苔と水草の芽吹き',
+    nextTi: 1250,
+    commTitle: '📡 水草班より（湖が誕生した！）',
+    commBody: '雨が降り、クレーターに透き通る湖が生まれたよ！水の中へ潜れば3Dで自由に泳げるんだ。「🌱胞子カプセル」を集めて「🌿水草ドーム」を建て、陸にも水底にも緑を増やそう！'
   },
   {
     idx: 3,
-    minLti: 1200,
-    name: 'STAGE 3: チナンパの復活',
-    nextName: '碧の楽園（完了）',
-    nextLti: 2600,
-    commTitle: '📡 記録官ノクスより（野生の仲間が帰還！）',
-    commBody: 'サンゴが咲き始め、野生のウーパールーパーたちが湖に戻ってきたぞ！いよいよ最終段階だ。「🏡ウーパー保護ドーム」を建てて生態系を広げ、ソチミルコ湖を完全な「碧の楽園」へ導いてくれ！'
+    minTi: 1250,
+    name: 'STAGE 3: 苔と水草の芽吹き',
+    nextName: 'ウーパーの楽園惑星（完了）',
+    nextTi: 2600,
+    commTitle: '📡 移住船団より（緑の大地と仲間たち！）',
+    commBody: '陸に木々が育ち、湖底に水草が揺れている！遠くにある「💎イリジウム熱核」を集めて「🏡ウーパー移住基地」を建てよう。地球から仲間ウーパーたちが続々と移住してくるぞ！'
   },
   {
     idx: 4,
-    minLti: 2600,
-    name: 'STAGE 4: 碧の楽園 ✨',
-    nextName: 'テラフォーミング完了！',
-    nextLti: 2600,
-    commTitle: '📡 湖のみんなより（再生完了！）',
-    commBody: 'ありがとう！ソチミルコ湖は透き通るエメラルドブルーの楽園に生まれ変わったよ！これからも自由に施設を建てて、あなただけの理想のアクアリウム湖を作り続けてね。'
+    minTi: 2600,
+    name: 'STAGE 4: ウーパーの楽園惑星 ✨',
+    nextName: '惑星テラフォーミング完了！',
+    nextTi: 2600,
+    commTitle: '📡 新天地アクア・ノヴァ宣言',
+    commBody: 'おめでとう！乾いた赤い星は、青い空・豊かな湖・緑の陸地を持つウーパーたちの楽園へ生まれ変わった！これからもオンラインの仲間と一緒に自由な開拓を楽しもう！'
   }
 ];
 
 // === DOM ===
 const container = document.getElementById('canvas-container');
+const underwaterTint = document.getElementById('underwater-tint');
+const crosshair = document.getElementById('crosshair');
 const titleScreen = document.getElementById('title-screen');
 const hud = document.getElementById('hud');
+const onlineModal = document.getElementById('online-modal');
 const commsModal = document.getElementById('comms-modal');
 const helpModal = document.getElementById('help-modal');
 const victoryModal = document.getElementById('victory-modal');
 
-const btnSound = document.getElementById('btn-sound');
+const btnRefresh = document.getElementById('btn-refresh');
+const btnTitleRefresh = document.getElementById('btn-title-refresh');
+const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');
 const btnHelp = document.getElementById('btn-help');
+const btnSound = document.getElementById('btn-sound');
 const btnStart = document.getElementById('btn-start');
+const btnCloseOnline = document.getElementById('btn-close-online');
 const btnCloseComms = document.getElementById('btn-close-comms');
 const btnCloseHelp = document.getElementById('btn-close-help');
 const btnResetSave = document.getElementById('btn-reset-save');
 const btnKeepBuilding = document.getElementById('btn-keep-building');
 
+const envBadge = document.getElementById('env-badge');
+const onlinePill = document.getElementById('online-pill');
+const onlineCountEl = document.getElementById('online-count');
 const o2Fill = document.getElementById('o2-fill');
 const o2Text = document.getElementById('o2-text');
 const powerText = document.getElementById('power-text');
 const powerBadge = document.getElementById('power-badge');
 
 const invEls = {
-  plastic: document.getElementById('inv-plastic'),
-  mineral: document.getElementById('inv-mineral'),
+  ice: document.getElementById('inv-ice'),
+  titanium: document.getElementById('inv-titanium'),
+  cobalt: document.getElementById('inv-cobalt'),
+  silicon: document.getElementById('inv-silicon'),
   seed: document.getElementById('inv-seed'),
-  crystal: document.getElementById('inv-crystal'),
-  core: document.getElementById('inv-core')
+  iridium: document.getElementById('inv-iridium')
 };
 
 const ltiStageEl = document.getElementById('lti-stage');
@@ -96,25 +106,42 @@ const ltiValueEl = document.getElementById('lti-value');
 const ltiRateEl = document.getElementById('lti-rate');
 const ltiProgressFill = document.getElementById('lti-progress-fill');
 const ltiNextEl = document.getElementById('lti-next');
-const mPurifyEl = document.getElementById('m-purify');
+const mHeatEl = document.getElementById('m-heat');
 const mOxygenEl = document.getElementById('m-oxygen');
-const mCoolingEl = document.getElementById('m-cooling');
+const mWaterEl = document.getElementById('m-water');
 const mBiomassEl = document.getElementById('m-biomass');
 const nextUnlockEl = document.getElementById('next-unlock');
 
+const lockHint = document.getElementById('lock-hint');
 const centerPrompt = document.getElementById('center-prompt');
 const buildModeBanner = document.getElementById('build-mode-banner');
 const buildSelectedName = document.getElementById('build-selected-name');
 const toastStack = document.getElementById('toast-stack');
 const buildBar = document.getElementById('build-bar');
 const commsList = document.getElementById('comms-list');
+const chatFeed = document.getElementById('chat-feed');
 
-// === Three.js セットアップ ===
+// オンラインモーダル要素
+const playerNameInput = document.getElementById('player-name-input');
+const btnHostRoom = document.getElementById('btn-host-room');
+const roomCodeBox = document.getElementById('room-code-box');
+const myRoomCodeEl = document.getElementById('my-room-code');
+const btnCopyCode = document.getElementById('btn-copy-code');
+const joinCodeInput = document.getElementById('join-code-input');
+const btnJoinRoom = document.getElementById('btn-join-room');
+const onlineStatusEl = document.getElementById('online-status');
+const onlineChatRow = document.getElementById('online-chat-row');
+const chatInput = document.getElementById('chat-input');
+const btnSendChat = document.getElementById('btn-send-chat');
+
+// === Three.js シーン ===
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x283022);
-scene.fog = new THREE.FogExp2(0x283022, 0.029);
+scene.background = new THREE.Color(0x7c412d);
+scene.fog = new THREE.FogExp2(0x7c412d, 0.011);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 220);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 260);
+scene.add(camera);
+
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -122,78 +149,174 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 container.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xb8f4ff, 0x16282e, 1.3));
-const sunLight = new THREE.DirectionalLight(0xd8fbff, 1.35);
-sunLight.position.set(24, 52, 16);
+scene.add(new THREE.HemisphereLight(0xffe6d4, 0x262022, 1.35));
+const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.5);
+sunLight.position.set(36, 65, 22);
 scene.add(sunLight);
 
-const playerLight = new THREE.PointLight(0x88f4ff, 2.0, 18);
-scene.add(playerLight);
+// === 一人称の手元マルチツール（カメラ右下に追従するウーパーの手＆ツール） ===
+const handGroup = new THREE.Group();
+handGroup.position.set(0.36, -0.32, -0.58);
+
+const paw = new THREE.Mesh(
+  new THREE.SphereGeometry(0.085, 12, 10),
+  new THREE.MeshStandardMaterial({ color: 0xfac8d6, roughness: 0.45 })
+);
+paw.scale.set(1.0, 0.78, 1.25);
+paw.position.set(0.03, -0.05, 0.08);
+handGroup.add(paw);
+
+const toolBody = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.045, 0.06, 0.34, 10),
+  new THREE.MeshStandardMaterial({ color: 0xdce8f0, metalness: 0.4, roughness: 0.3 })
+);
+toolBody.rotation.x = Math.PI / 2;
+handGroup.add(toolBody);
+
+const toolTip = new THREE.Mesh(
+  new THREE.SphereGeometry(0.048, 10, 10),
+  new THREE.MeshBasicMaterial({ color: 0x5ce1e6 })
+);
+toolTip.position.set(0, 0, -0.18);
+handGroup.add(toolTip);
+
+camera.add(handGroup);
+handGroup.visible = false;
+
+let toolRecoil = 0;
 
 // === ゲームオブジェクト ===
 const sound = new SoundManager();
-const world = new CrafterWorld3D(scene);
-const playerModel = new Axolotl3D('leucistic', { scale: 1.0 });
-scene.add(playerModel.group);
+const world = new PlanetWorld3D(scene);
 
 // === ゲーム状態 ===
 let gameState = 'title'; // 'title' | 'playing' | 'modal'
 const state = {
   morph: 'leucistic',
   o2: 100,
-  inv: { plastic: 3, mineral: 2, seed: 1, crystal: 0, core: 0 },
-  metrics: { purify: 0, oxygen: 0, cooling: 0, biomass: 0 },
+  inv: { ice: 2, titanium: 4, cobalt: 2, silicon: 1, seed: 1, iridium: 0 },
+  metrics: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
   stageIdx: 0,
   victoryShown: false,
-  unlockedIds: ['turbine', 'aerator', 'filter'],
+  unlockedIds: ['wind', 'heater', 'o2gen'],
   comms: []
 };
 
 const player = {
-  pos: new THREE.Vector3(0, 3.2, 7.5),
+  pos: new THREE.Vector3(0, getTerrainY(0, 4) + 0.1, 4),
   vel: new THREE.Vector3(),
-  yaw: 0
+  yaw: 0,
+  pitch: -0.08,
+  onGround: true,
+  inWater: false
 };
 
-let camYaw = 0;
-let camPitch = 0.3;
+const keys = {};
+let isPointerLocked = false;
 let isRightDrag = false;
 let lastMouseX = 0;
 let lastMouseY = 0;
-const keys = {};
 
-let nearestResource = null;
+let aimedResource = null;
 let selectedBuildId = null;
 let ghostMesh = null;
 let ghostPos = new THREE.Vector3();
 let saveTimer = 0;
 const effects = [];
+const raycaster = new THREE.Raycaster();
+
+// === オンラインマルチプレイ ===
+const online = new OnlineManager(scene, {
+  onBuild: (b) => {
+    world.addPlacedBuilding(b.id, b.x, b.y, b.z);
+    sound.playChest();
+    showToast(`🌐 仲間が設備を建設しました！`, '#7ef2c9');
+    updateHud();
+  },
+  onSyncState: (remoteState) => {
+    if (!remoteState) return;
+    if (remoteState.metrics) {
+      state.metrics.heat = Math.max(state.metrics.heat, remoteState.metrics.heat || 0);
+      state.metrics.oxygen = Math.max(state.metrics.oxygen, remoteState.metrics.oxygen || 0);
+      state.metrics.water = Math.max(state.metrics.water, remoteState.metrics.water || 0);
+      state.metrics.biomass = Math.max(state.metrics.biomass, remoteState.metrics.biomass || 0);
+    }
+    if (Array.isArray(remoteState.buildings)) {
+      for (const b of remoteState.buildings) {
+        const exists = world.placedBuildings.some(
+          (pb) => pb.typeId === b.id && pb.pos.distanceTo(new THREE.Vector3(b.x, b.y, b.z)) < 0.8
+        );
+        if (!exists) world.addPlacedBuilding(b.id, b.x, b.y, b.z);
+      }
+    }
+    renderBuildBar();
+    updateHud();
+    showToast('🌐 ホストの惑星データを同期しました！', '#7ef2ff');
+  },
+  onChat: (sender, text) => {
+    chatFeed.classList.remove('hidden');
+    const div = document.createElement('div');
+    div.className = 'chat-msg';
+    div.textContent = `${sender}: ${text}`;
+    chatFeed.appendChild(div);
+    while (chatFeed.children.length > 5) chatFeed.firstChild.remove();
+  },
+  onStatus: (text, code) => {
+    onlineStatusEl.textContent = text;
+    if (code) {
+      myRoomCodeEl.textContent = code;
+      roomCodeBox.classList.remove('hidden');
+      onlineChatRow.classList.remove('hidden');
+    }
+    const cnt = online.getPlayerCount();
+    onlineCountEl.textContent = String(cnt);
+    onlinePill.classList.toggle('hidden', !code && cnt <= 1);
+  },
+  getFullState: () => ({
+    metrics: state.metrics,
+    buildings: world.placedBuildings.map((b) => ({
+      id: b.typeId,
+      x: b.pos.x,
+      y: b.pos.y,
+      z: b.pos.z
+    }))
+  })
+});
+
+// === 更新ボタン（キャッシュ回避リロード） ===
+function forceRefreshGame() {
+  saveGame();
+  const url = new URL(window.location.href);
+  url.searchParams.set('v', String(Date.now()));
+  window.location.href = url.toString();
+}
+btnRefresh.addEventListener('click', forceRefreshGame);
+btnTitleRefresh.addEventListener('click', forceRefreshGame);
 
 // === ヘルパー ===
-function getLti() {
+function getTi() {
   const m = state.metrics;
-  return m.purify + m.oxygen + m.cooling + m.biomass;
+  return m.heat + m.oxygen + m.water + m.biomass;
 }
 
 function getPowerStats() {
-  let prod = 10; // 中央拠点の基礎電力
+  let prod = 12; // 宇宙ポッドの基礎電力
   let cons = 0;
   for (const b of world.placedBuildings) {
     if (b.def.power >= 0) prod += b.def.power;
     else cons += -b.def.power;
   }
-  const efficiency = cons <= prod ? 1.0 : 0.5;
-  return { prod, cons, efficiency };
+  return { prod, cons, efficiency: cons <= prod ? 1.0 : 0.5 };
 }
 
 function getTotalRates() {
   const { efficiency } = getPowerStats();
-  const r = { purify: 0, oxygen: 0, cooling: 0, biomass: 0 };
+  const r = { heat: 0, oxygen: 0, water: 0, biomass: 0 };
   for (const b of world.placedBuildings) {
     const mult = b.def.power < 0 ? efficiency : 1.0;
-    r.purify += b.def.rates.purify * mult;
+    r.heat += b.def.rates.heat * mult;
     r.oxygen += b.def.rates.oxygen * mult;
-    r.cooling += b.def.rates.cooling * mult;
+    r.water += b.def.rates.water * mult;
     r.biomass += b.def.rates.biomass * mult;
   }
   return r;
@@ -209,44 +332,34 @@ function showToast(text, color = '#aef9ff') {
     el.style.opacity = '0';
     el.style.transition = 'opacity 0.35s ease';
     setTimeout(() => el.remove(), 360);
-  }, 2800);
+  }, 2600);
 }
 
 function pushComm(title, body, notify = true) {
   if (state.comms.some((c) => c.title === title)) return;
   state.comms.unshift({ title, body });
-  renderComms();
+  commsList.innerHTML = state.comms
+    .map((c) => `<div class="comm-entry"><div class="comm-head">${c.title}</div><div class="comm-body">${c.body}</div></div>`)
+    .join('');
   if (notify) {
     btnComms.classList.add('unread');
-    showToast(`📡 新しい通信を受信: ${title}`, '#ffd166');
+    showToast(`📡 通信受信: ${title}`, '#ffd166');
   }
 }
 
-function renderComms() {
-  commsList.innerHTML = state.comms
-    .map(
-      (c) => `
-      <div class="comm-entry">
-        <div class="comm-head">${c.title}</div>
-        <div class="comm-body">${c.body}</div>
-      </div>`
-    )
-    .join('');
-}
-
 function spawnSpark(pos, color = 0x7ef2ff, count = 10) {
-  const geo = new THREE.SphereGeometry(0.16, 6, 6);
+  const geo = new THREE.SphereGeometry(0.15, 6, 6);
   for (let i = 0; i < count; i++) {
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
     const m = new THREE.Mesh(geo, mat);
     m.position.copy(pos);
-    const vel = new THREE.Vector3((Math.random() - 0.5) * 7, Math.random() * 6 + 1, (Math.random() - 0.5) * 7);
+    const vel = new THREE.Vector3((Math.random() - 0.5) * 6, Math.random() * 5 + 1, (Math.random() - 0.5) * 6);
     scene.add(m);
-    effects.push({ mesh: m, vel, age: 0, dur: 0.55 });
+    effects.push({ mesh: m, vel, age: 0, dur: 0.5 });
   }
 }
 
-// === ビルドバー構築＆更新 ===
+// === ビルドバー ===
 function formatCost(cost) {
   return Object.entries(cost)
     .map(([k, v]) => `${RESOURCE_DEFS[k].icon}${v}`)
@@ -258,16 +371,14 @@ function canAfford(cost) {
 }
 
 function spendCost(cost) {
-  for (const [k, v] of Object.entries(cost)) {
-    state.inv[k] -= v;
-  }
+  for (const [k, v] of Object.entries(cost)) state.inv[k] -= v;
 }
 
 function renderBuildBar() {
-  const lti = getLti();
+  const ti = getTi();
   buildBar.innerHTML = '';
   for (const b of BUILDINGS) {
-    const unlocked = lti >= b.unlockLti || state.unlockedIds.includes(b.id);
+    const unlocked = ti >= b.unlockTi || state.unlockedIds.includes(b.id);
     const btn = document.createElement('button');
     btn.className = 'build-slot';
     if (!unlocked) btn.classList.add('locked');
@@ -277,12 +388,12 @@ function renderBuildBar() {
       <span class="build-key">[${b.key}]</span>
       <span class="build-icon">${b.icon}</span>
       <span class="build-name">${b.name}</span>
-      <span class="build-cost">${unlocked ? formatCost(b.cost) : `🔒 ${b.unlockLti} LTI`}</span>
+      <span class="build-cost">${unlocked ? formatCost(b.cost) : `🔒 ${b.unlockTi} Ti`}</span>
     `;
     btn.title = `${b.name}: ${b.desc}`;
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (!unlocked) return showToast(`🔒 LTI ${b.unlockLti} で解放されます`, '#ffd166');
+      if (!unlocked) return showToast(`🔒 ${b.unlockTi} Ti で解放されます`, '#ffd166');
       selectBuild(selectedBuildId === b.id ? null : b.id);
     });
     buildBar.appendChild(btn);
@@ -313,31 +424,29 @@ function tryPlaceSelectedBuilding() {
   if (!def) return;
   if (!canAfford(def.cost)) {
     sound.playPlayerHurt();
-    showToast(`資源が足りません！（必要: ${formatCost(def.cost)}）`, '#ff9ebb');
+    showToast(`資源不足！（必要: ${formatCost(def.cost)}）`, '#ff9ebb');
     return;
   }
-
   spendCost(def.cost);
   world.addPlacedBuilding(def.id, ghostPos.x, ghostPos.y, ghostPos.z);
+  online.broadcastBuild({ id: def.id, x: ghostPos.x, y: ghostPos.y, z: ghostPos.z });
+  toolRecoil = 0.22;
   sound.playChest();
   spawnSpark(ghostPos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ef2c9, 14);
   showToast(`🛠️ ${def.icon} ${def.name} を建設した！`, '#7ef2c9');
-  if (def.spawnsFriend) {
-    showToast('🫧 保護ドームに野生の仲間ウーパーがやってきた！', '#ffd166');
-  }
   saveGame();
   renderBuildBar();
   updateHud();
 }
 
-function tryCollectNearest() {
-  if (!nearestResource || nearestResource.collected) return;
-  const rn = nearestResource;
+function tryCollectAimed() {
+  if (!aimedResource || aimedResource.collected) return;
+  const rn = aimedResource;
   rn.collected = true;
   rn.mesh.visible = false;
-  rn.respawnTimer = 28 + Math.random() * 16;
-
+  rn.respawnTimer = 26 + Math.random() * 14;
   state.inv[rn.type] = (state.inv[rn.type] || 0) + 1;
+  toolRecoil = 0.2;
   sound.playPickup();
   spawnSpark(rn.pos, RESOURCE_DEFS[rn.type].color, 8);
   showToast(`${RESOURCE_DEFS[rn.type].icon} ${RESOURCE_DEFS[rn.type].name} +1`, '#aef9ff');
@@ -347,21 +456,23 @@ function tryCollectNearest() {
 // === セーブ＆ロード ===
 function saveGame() {
   try {
-    const payload = {
-      morph: state.morph,
-      inv: state.inv,
-      metrics: state.metrics,
-      stageIdx: state.stageIdx,
-      victoryShown: state.victoryShown,
-      unlockedIds: state.unlockedIds,
-      buildings: world.placedBuildings.map((b) => ({
-        id: b.typeId,
-        x: b.pos.x,
-        y: b.pos.y,
-        z: b.pos.z
-      }))
-    };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    localStorage.setItem(
+      SAVE_KEY,
+      JSON.stringify({
+        morph: state.morph,
+        inv: state.inv,
+        metrics: state.metrics,
+        stageIdx: state.stageIdx,
+        victoryShown: state.victoryShown,
+        unlockedIds: state.unlockedIds,
+        buildings: world.placedBuildings.map((b) => ({
+          id: b.typeId,
+          x: b.pos.x,
+          y: b.pos.y,
+          z: b.pos.z
+        }))
+      })
+    );
   } catch {}
 }
 
@@ -370,19 +481,14 @@ function loadGame() {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
     const data = JSON.parse(raw);
-    if (data.morph) {
-      state.morph = data.morph;
-      playerModel.setMorph(data.morph);
-    }
+    if (data.morph) state.morph = data.morph;
     if (data.inv) Object.assign(state.inv, data.inv);
     if (data.metrics) Object.assign(state.metrics, data.metrics);
     if (typeof data.stageIdx === 'number') state.stageIdx = data.stageIdx;
     if (data.victoryShown) state.victoryShown = true;
     if (Array.isArray(data.unlockedIds)) state.unlockedIds = data.unlockedIds;
     if (Array.isArray(data.buildings)) {
-      for (const b of data.buildings) {
-        world.addPlacedBuilding(b.id, b.x, b.y, b.z);
-      }
+      for (const b of data.buildings) world.addPlacedBuilding(b.id, b.x, b.y, b.z);
     }
     for (let i = 0; i <= state.stageIdx; i++) {
       pushComm(STAGES[i].commTitle, STAGES[i].commBody, false);
@@ -395,6 +501,9 @@ function loadGame() {
 
 // === HUD 更新 ===
 function updateHud() {
+  envBadge.textContent = player.inWater ? '🌊 水中（3D遊泳）' : '🏜️ 陸地（歩行）';
+  envBadge.classList.toggle('in-water', player.inWater);
+
   o2Fill.style.width = `${state.o2}%`;
   o2Fill.classList.toggle('low', state.o2 < 28);
   o2Text.textContent = `${Math.ceil(state.o2)}%`;
@@ -404,41 +513,57 @@ function updateHud() {
   powerBadge.textContent = pwr.efficiency < 1 ? '電力不足' : '正常';
   powerBadge.className = `power-badge ${pwr.efficiency < 1 ? 'low' : 'ok'}`;
 
-  for (const k of Object.keys(invEls)) {
-    invEls[k].textContent = String(state.inv[k] || 0);
-  }
+  for (const k of Object.keys(invEls)) invEls[k].textContent = String(state.inv[k] || 0);
 
-  const lti = getLti();
+  const ti = getTi();
   const rates = getTotalRates();
-  const totalRate = rates.purify + rates.oxygen + rates.cooling + rates.biomass;
+  const totalRate = rates.heat + rates.oxygen + rates.water + rates.biomass;
 
   const st = STAGES[state.stageIdx];
   ltiStageEl.textContent = st.name;
-  ltiValueEl.textContent = lti.toFixed(1);
+  ltiValueEl.textContent = ti.toFixed(1);
   ltiRateEl.textContent = `+${totalRate.toFixed(1)} /秒`;
 
   if (state.stageIdx < STAGES.length - 1) {
-    const span = st.nextLti - st.minLti;
-    const pct = Math.max(0, Math.min(100, ((lti - st.minLti) / span) * 100));
+    const pct = Math.max(0, Math.min(100, ((ti - st.minTi) / (st.nextTi - st.minTi)) * 100));
     ltiProgressFill.style.width = `${pct}%`;
-    ltiNextEl.textContent = `次の変化: ${st.nextName} (${st.nextLti} LTI)`;
+    ltiNextEl.textContent = `次の変化: ${st.nextName} (${st.nextTi} Ti)`;
   } else {
     ltiProgressFill.style.width = '100%';
-    ltiNextEl.textContent = '✨ ソチミルコ湖テラフォーミング完了！';
+    ltiNextEl.textContent = '✨ 惑星テラフォーミング完了！';
   }
 
-  mPurifyEl.textContent = state.metrics.purify.toFixed(1);
+  mHeatEl.textContent = state.metrics.heat.toFixed(1);
   mOxygenEl.textContent = state.metrics.oxygen.toFixed(1);
-  mCoolingEl.textContent = state.metrics.cooling.toFixed(1);
+  mWaterEl.textContent = state.metrics.water.toFixed(1);
   mBiomassEl.textContent = state.metrics.biomass.toFixed(1);
 
-  const nextLocked = BUILDINGS.find((b) => !state.unlockedIds.includes(b.id) && lti < b.unlockLti);
+  const nextLocked = BUILDINGS.find((b) => !state.unlockedIds.includes(b.id) && ti < b.unlockTi);
   nextUnlockEl.textContent = nextLocked
-    ? `🔓 次解放: ${nextLocked.icon} ${nextLocked.name} (${nextLocked.unlockLti} LTI)`
+    ? `🔓 次解放: ${nextLocked.icon} ${nextLocked.name} (${nextLocked.unlockTi} Ti)`
     : '🎉 全ブループリント解放済み！';
 }
 
-// === イベント ===
+// === Pointer Lock（一人称視点） ===
+function requestLock() {
+  if (gameState !== 'playing') return;
+  try {
+    renderer.domElement.requestPointerLock();
+  } catch {}
+}
+
+document.addEventListener('pointerlockchange', () => {
+  isPointerLocked = document.pointerLockElement === renderer.domElement;
+  lockHint.classList.toggle('hidden', isPointerLocked || gameState !== 'playing');
+});
+
+function exitPointerLockIfNeeded() {
+  if (document.pointerLockElement) {
+    try { document.exitPointerLock(); } catch {}
+  }
+}
+
+// === UI イベント ===
 document.querySelectorAll('.morph-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     sound.init();
@@ -446,7 +571,7 @@ document.querySelectorAll('.morph-btn').forEach((btn) => {
     document.querySelectorAll('.morph-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     state.morph = btn.dataset.morph;
-    playerModel.setMorph(state.morph);
+    online.setProfile(playerNameInput.value, state.morph);
   });
 });
 
@@ -455,8 +580,44 @@ btnSound.addEventListener('click', () => {
   btnSound.textContent = sound.toggleMute() ? '🔇' : '🔊';
 });
 
+btnOnline.addEventListener('click', () => {
+  if (gameState !== 'playing') return;
+  exitPointerLockIfNeeded();
+  gameState = 'modal';
+  online.setProfile(playerNameInput.value, state.morph);
+  onlineModal.classList.remove('hidden');
+});
+btnCloseOnline.addEventListener('click', () => {
+  onlineModal.classList.add('hidden');
+  gameState = 'playing';
+});
+
+btnHostRoom.addEventListener('click', () => {
+  online.setProfile(playerNameInput.value, state.morph);
+  online.hostRoom();
+});
+btnJoinRoom.addEventListener('click', () => {
+  online.setProfile(playerNameInput.value, state.morph);
+  online.joinRoom(joinCodeInput.value);
+});
+btnCopyCode.addEventListener('click', () => {
+  navigator.clipboard?.writeText(myRoomCodeEl.textContent);
+  showToast('📋 ルームコードをコピーしました！', '#ffd166');
+});
+btnSendChat.addEventListener('click', () => {
+  online.sendChat(chatInput.value);
+  chatInput.value = '';
+});
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    online.sendChat(chatInput.value);
+    chatInput.value = '';
+  }
+});
+
 btnComms.addEventListener('click', () => {
   if (gameState !== 'playing') return;
+  exitPointerLockIfNeeded();
   gameState = 'modal';
   btnComms.classList.remove('unread');
   commsModal.classList.remove('hidden');
@@ -468,6 +629,7 @@ btnCloseComms.addEventListener('click', () => {
 
 btnHelp.addEventListener('click', () => {
   if (gameState !== 'playing') return;
+  exitPointerLockIfNeeded();
   gameState = 'modal';
   helpModal.classList.remove('hidden');
 });
@@ -490,32 +652,35 @@ btnStart.addEventListener('click', () => {
   sound.init();
   sound.playCrystal();
   const loaded = loadGame();
-  if (!loaded) {
-    pushComm(STAGES[0].commTitle, STAGES[0].commBody, true);
-  }
+  if (!loaded) pushComm(STAGES[0].commTitle, STAGES[0].commBody, true);
+  online.setProfile(playerNameInput.value, state.morph);
+
   gameState = 'playing';
   titleScreen.classList.add('hidden');
   hud.classList.remove('hidden');
+  crosshair.classList.remove('hidden');
+  handGroup.visible = true;
+  btnOnline.classList.remove('hidden');
   btnComms.classList.remove('hidden');
   btnHelp.classList.remove('hidden');
   renderBuildBar();
   updateHud();
+  requestLock();
 });
 
 window.addEventListener('keydown', (e) => {
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   keys[e.code] = true;
   if (gameState !== 'playing') return;
   if (e.code === 'Escape') selectBuild(null);
   if (e.code === 'KeyF' || e.code === 'Enter') {
     if (selectedBuildId) tryPlaceSelectedBuilding();
-    else tryCollectNearest();
+    else tryCollectAimed();
   }
-  // 1〜7 で建築選択
   const match = /^Digit([1-7])$/.exec(e.code);
   if (match) {
-    const idx = Number(match[1]) - 1;
-    const b = BUILDINGS[idx];
-    if (b && (getLti() >= b.unlockLti || state.unlockedIds.includes(b.id))) {
+    const b = BUILDINGS[Number(match[1]) - 1];
+    if (b && (getTi() >= b.unlockTi || state.unlockedIds.includes(b.id))) {
       selectBuild(selectedBuildId === b.id ? null : b.id);
     }
   }
@@ -527,30 +692,42 @@ window.addEventListener('keyup', (e) => {
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (gameState !== 'playing') return;
   sound.init();
+
   if (e.button === 2) {
     if (selectedBuildId) {
       selectBuild(null);
       return;
     }
-    isRightDrag = true;
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
+    if (!isPointerLocked) {
+      isRightDrag = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    }
     return;
   }
+
   if (e.button === 0) {
+    if (!isPointerLocked) {
+      requestLock();
+    }
     if (selectedBuildId) tryPlaceSelectedBuilding();
-    else tryCollectNearest();
+    else tryCollectAimed();
   }
 });
 
-window.addEventListener('pointermove', (e) => {
-  if (!isRightDrag || gameState !== 'playing') return;
-  const dx = e.clientX - lastMouseX;
-  const dy = e.clientY - lastMouseY;
-  camYaw -= dx * 0.0055;
-  camPitch = Math.max(-0.15, Math.min(0.75, camPitch + dy * 0.004));
-  lastMouseX = e.clientX;
-  lastMouseY = e.clientY;
+window.addEventListener('mousemove', (e) => {
+  if (gameState !== 'playing') return;
+  if (isPointerLocked) {
+    player.yaw -= e.movementX * 0.0024;
+    player.pitch = Math.max(-1.35, Math.min(1.35, player.pitch - e.movementY * 0.0024));
+  } else if (isRightDrag) {
+    const dx = e.clientX - lastMouseX;
+    const dy = e.clientY - lastMouseY;
+    player.yaw -= dx * 0.005;
+    player.pitch = Math.max(-1.2, Math.min(1.2, player.pitch - dy * 0.004));
+    lastMouseX = e.clientX;
+    lastMouseY = e.clientY;
+  }
 });
 
 window.addEventListener('pointerup', () => {
@@ -571,19 +748,17 @@ function animate() {
   requestAnimationFrame(animate);
   const dt = Math.min(0.05, clock.getDelta());
 
-  const lti = getLti();
-  const progress = Math.min(1, lti / 2600);
-  world.update(dt, progress);
+  const ti = getTi();
+  const progress = Math.min(1, ti / 2600);
+  const eyeY = player.pos.y + 1.45;
+  const isEyeUnderwater = gameState === 'playing' && eyeY < world.waterLevel;
+
+  world.update(dt, progress, state.metrics.water, isEyeUnderwater);
 
   if (gameState === 'title') {
     const t = world.time;
-    player.pos.set(Math.sin(t * 0.5) * 2.2, 3.6 + Math.sin(t * 1.3) * 0.35, 7.5);
-    playerModel.group.position.copy(player.pos);
-    playerModel.group.rotation.y = Math.cos(t * 0.5) * 0.35;
-    playerModel.update(dt, 4.0);
-    camera.position.set(Math.sin(t * 0.25) * 9, 6.2, 7.5 + Math.cos(t * 0.25) * 9);
-    camera.lookAt(player.pos);
-    playerLight.position.copy(player.pos).add(new THREE.Vector3(0, 2, 0));
+    camera.position.set(Math.sin(t * 0.2) * 18, getTerrainY(0, 0) + 7.5, Math.cos(t * 0.2) * 18);
+    camera.lookAt(0, getTerrainY(0, 0) + 2, -2);
     renderer.render(scene, camera);
     return;
   }
@@ -591,17 +766,16 @@ function animate() {
   if (gameState === 'playing') {
     // 1. テラフォーミング数値の自動増加
     const rates = getTotalRates();
-    state.metrics.purify += rates.purify * dt;
+    state.metrics.heat += rates.heat * dt;
     state.metrics.oxygen += rates.oxygen * dt;
-    state.metrics.cooling += rates.cooling * dt;
+    state.metrics.water += rates.water * dt;
     state.metrics.biomass += rates.biomass * dt;
 
-    const newLti = getLti();
+    const newTi = getTi();
 
-    // ブループリント解放チェック
     let unlockedChanged = false;
     for (const b of BUILDINGS) {
-      if (!state.unlockedIds.includes(b.id) && newLti >= b.unlockLti) {
+      if (!state.unlockedIds.includes(b.id) && newTi >= b.unlockTi) {
         state.unlockedIds.push(b.id);
         unlockedChanged = true;
         sound.playLevelUp();
@@ -610,114 +784,158 @@ function animate() {
     }
     if (unlockedChanged) renderBuildBar();
 
-    // ステージ昇格チェック
-    while (state.stageIdx < STAGES.length - 1 && newLti >= STAGES[state.stageIdx + 1].minLti) {
+    while (state.stageIdx < STAGES.length - 1 && newTi >= STAGES[state.stageIdx + 1].minTi) {
       state.stageIdx += 1;
       const st = STAGES[state.stageIdx];
       sound.playCrystal();
       pushComm(st.commTitle, st.commBody, true);
-      showToast(`✨ ${st.name} に到達！湖が変化しています！`, '#7ef2c9');
+      showToast(`✨ ${st.name} に到達！惑星が変化しています！`, '#7ef2c9');
       saveGame();
-
       if (state.stageIdx === STAGES.length - 1 && !state.victoryShown) {
         state.victoryShown = true;
         sound.playVictory();
+        exitPointerLockIfNeeded();
         victoryModal.classList.remove('hidden');
         gameState = 'modal';
       }
     }
 
-    // 2. カメラ回転＆3D水中移動
-    if (keys['KeyQ']) camYaw += dt * 1.9;
-    if (keys['KeyE']) camYaw -= dt * 1.9;
+    // 2. キーボード回転フォールバック (Q / E)
+    if (keys['KeyQ']) player.yaw += dt * 2.0;
+    if (keys['KeyE']) player.yaw -= dt * 2.0;
+
+    // 3. 陸地（重力＋ジャンプ）↔ 水中（3D遊泳）の自動切替
+    player.inWater = player.pos.y + 0.9 < world.waterLevel;
+    underwaterTint.classList.toggle('hidden', !isEyeUnderwater);
 
     const fwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
     const right = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
-    const up = (keys['Space'] ? 1 : 0) - (keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'] ? 1 : 0);
 
-    const camFwd = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
-    const camRight = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
-    const move = new THREE.Vector3();
-    move.addScaledVector(camFwd, fwd);
-    move.addScaledVector(camRight, right);
-    move.y = up * 0.85;
+    const fwdDir = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+    const rightDir = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    const moveDir = new THREE.Vector3().addScaledVector(fwdDir, fwd).addScaledVector(rightDir, right);
+    if (moveDir.lengthSq() > 0.001) moveDir.normalize();
 
-    if (move.lengthSq() > 0.001) {
-      move.normalize();
-      player.vel.lerp(move.multiplyScalar(14.0), Math.min(1, dt * 7.5));
-      const targetYaw = Math.atan2(-move.x, -move.z);
-      let diff = targetYaw - player.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      player.yaw += diff * Math.min(1, dt * 10);
+    if (player.inWater) {
+      // 水中：3D自由遊泳
+      const up = (keys['Space'] ? 1 : 0) - (keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'] ? 1 : 0);
+      const targetVel = new THREE.Vector3(moveDir.x * 11.5, up * 8.5, moveDir.z * 11.5);
+      player.vel.lerp(targetVel, Math.min(1, dt * 6.5));
+      player.onGround = false;
     } else {
-      player.vel.multiplyScalar(Math.pow(0.08, dt));
+      // 陸地：歩行＋ジャンプ＋重力
+      const walkSpeed = 12.0;
+      player.vel.x += (moveDir.x * walkSpeed - player.vel.x) * Math.min(1, dt * 11);
+      player.vel.z += (moveDir.z * walkSpeed - player.vel.z) * Math.min(1, dt * 11);
+      player.vel.y -= 24.0 * dt;
+      if (keys['Space'] && player.onGround) {
+        player.vel.y = 9.5;
+        player.onGround = false;
+      }
     }
 
     player.pos.addScaledVector(player.vel, dt);
+
+    // 境界＆地形コリジョン
     const d2 = Math.hypot(player.pos.x, player.pos.z);
-    if (d2 > LAKE_RADIUS - 3) {
-      const f = (LAKE_RADIUS - 3) / d2;
+    if (d2 > PLANET_RADIUS - 4) {
+      const f = (PLANET_RADIUS - 4) / d2;
       player.pos.x *= f;
       player.pos.z *= f;
     }
-    const minY = getFloorY(player.pos.x, player.pos.z) + 1.25;
-    if (player.pos.y < minY) player.pos.y = minY;
-    if (player.pos.y > WATER_TOP_Y - 1.4) player.pos.y = WATER_TOP_Y - 1.4;
+    const groundY = getTerrainY(player.pos.x, player.pos.z);
+    if (player.pos.y <= groundY) {
+      player.pos.y = groundY;
+      if (player.vel.y < 0) player.vel.y = 0;
+      player.onGround = true;
+    } else {
+      player.onGround = false;
+    }
 
-    // 3. 酸素（O2）サバイバル
-    let nearO2 = player.pos.y > WATER_TOP_Y - 4.0 || player.pos.distanceTo(world.basePos) < 7.5;
+    // 一人称カメラ更新
+    camera.position.set(player.pos.x, player.pos.y + 1.45, player.pos.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
+
+    // 手元マルチツールの歩行ゆれ＆リコイル
+    const spd2d = Math.hypot(player.vel.x, player.vel.z);
+    const bob = spd2d > 0.5 ? Math.sin(world.time * 9.5) * 0.015 : 0;
+    if (toolRecoil > 0) toolRecoil = Math.max(0, toolRecoil - dt * 1.4);
+    handGroup.position.set(0.36, -0.32 + bob, -0.58 + toolRecoil * 0.14);
+    toolTip.material.color.setHex(selectedBuildId ? 0x7ef2c9 : 0x5ce1e6);
+
+    // 4. 酸素（O2）サバイバル（大気が育つと陸上でも呼吸が楽になる！）
+    let nearO2 =
+      player.pos.distanceTo(world.podPos) < 9.0 ||
+      (!player.inWater && state.metrics.oxygen >= 320);
     if (!nearO2) {
       for (const b of world.placedBuildings) {
-        if (b.def.o2Refill && player.pos.distanceTo(b.pos) < 8.5) {
+        if (b.def.o2Refill && player.pos.distanceTo(b.pos) < 9.5) {
           nearO2 = true;
           break;
         }
       }
     }
     if (nearO2) {
-      state.o2 = Math.min(100, state.o2 + dt * 32);
+      state.o2 = Math.min(100, state.o2 + dt * 34);
     } else {
-      const drain = Math.max(1.1, 2.6 - progress * 1.4); // 湖がきれいになると呼吸が楽になる！
+      const drain = Math.max(0.8, 2.5 - progress * 1.4);
       state.o2 = Math.max(0, state.o2 - dt * drain);
       if (state.o2 <= 0) {
         state.o2 = 100;
-        player.pos.set(0, 3.2, 7.5);
+        player.pos.set(0, getTerrainY(0, 4) + 0.1, 4);
         player.vel.set(0, 0, 0);
-        showToast('🫧 酸素が少なくなり、中央の保護拠点へ帰還した！', '#7ef2ff');
+        showToast('🫧 酸素が少なくなり、宇宙ポッドへ緊急帰還した！', '#7ef2ff');
       }
     }
 
-    // 4. 最寄り資源の探索
-    nearestResource = null;
-    let bestD = 5.4;
-    for (const rn of world.resourceNodes) {
-      if (rn.collected) continue;
-      const d = player.pos.distanceTo(rn.pos);
-      if (d < bestD) {
-        bestD = d;
-        nearestResource = rn;
-      }
-    }
-    if (!selectedBuildId && nearestResource) {
-      const def = RESOURCE_DEFS[nearestResource.type];
-      centerPrompt.textContent = `[左クリック / F] ${def.icon} ${def.name} を採取`;
-      centerPrompt.classList.remove('hidden');
-    } else {
-      centerPrompt.classList.add('hidden');
-    }
+    // 5. 一人称クロスヘアのレイキャスト（資源採取＆建築ゴースト）
+    raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
 
-    // 5. 建築ゴースト位置更新（プレイヤー前方の湖底にスナップ）
-    if (ghostMesh) {
-      const fwdDir = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-      const gx = player.pos.x + fwdDir.x * 5.2;
-      const gz = player.pos.z + fwdDir.z * 5.2;
-      const gy = getFloorY(gx, gz);
-      ghostPos.set(gx, gy, gz);
+    if (selectedBuildId && ghostMesh) {
+      const hits = raycaster.intersectObject(world.terrainMesh);
+      if (hits.length > 0 && hits[0].distance < 22) {
+        ghostPos.copy(hits[0].point);
+      } else {
+        const look = new THREE.Vector3();
+        camera.getWorldDirection(look);
+        const gx = player.pos.x + look.x * 7.0;
+        const gz = player.pos.z + look.z * 7.0;
+        ghostPos.set(gx, getTerrainY(gx, gz), gz);
+      }
       ghostMesh.position.copy(ghostPos);
+      aimedResource = null;
+      centerPrompt.classList.add('hidden');
+      crosshair.classList.add('targeting');
+    } else {
+      aimedResource = null;
+      let bestScore = 8.5;
+      const lookDir = new THREE.Vector3();
+      camera.getWorldDirection(lookDir);
+      for (const rn of world.resourceNodes) {
+        if (rn.collected) continue;
+        const toR = new THREE.Vector3().subVectors(rn.pos, camera.position);
+        const dist = toR.length();
+        if (dist > 8.5) continue;
+        const dot = toR.normalize().dot(lookDir);
+        if (dot > 0.88 && dist < bestScore) {
+          bestScore = dist;
+          aimedResource = rn;
+        }
+      }
+      if (aimedResource) {
+        const def = RESOURCE_DEFS[aimedResource.type];
+        centerPrompt.textContent = `[左クリック / F] ${def.icon} ${def.name} を採取`;
+        centerPrompt.classList.remove('hidden');
+        crosshair.classList.add('targeting');
+      } else {
+        centerPrompt.classList.add('hidden');
+        crosshair.classList.remove('targeting');
+      }
     }
 
-    // 6. エフェクト更新＆オートセーブ
+    // 6. エフェクト・オンライン同期・オートセーブ
     for (let i = effects.length - 1; i >= 0; i--) {
       const ef = effects[i];
       ef.age += dt;
@@ -731,6 +949,8 @@ function animate() {
       ef.mesh.material.opacity = 1 - ef.age / ef.dur;
     }
 
+    online.update(dt, player.pos, player.yaw);
+
     saveTimer += dt;
     if (saveTimer >= 10) {
       saveTimer = 0;
@@ -739,25 +959,6 @@ function animate() {
 
     updateHud();
   }
-
-  // プレイヤーモデル＆三人称カメラ
-  playerModel.group.position.copy(player.pos);
-  playerModel.group.rotation.y = player.yaw;
-  playerModel.group.rotation.x = THREE.MathUtils.clamp(player.vel.y * 0.035, -0.45, 0.45);
-  playerModel.update(dt, player.vel.length());
-  playerLight.position.copy(player.pos).add(new THREE.Vector3(0, 2.2, 0));
-
-  const camDist = 11.2;
-  const desiredCam = new THREE.Vector3(
-    player.pos.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
-    player.pos.y + Math.sin(camPitch) * camDist + 2.2,
-    player.pos.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
-  );
-  const camFloor = getFloorY(desiredCam.x, desiredCam.z) + 1.0;
-  if (desiredCam.y < camFloor) desiredCam.y = camFloor;
-
-  camera.position.lerp(desiredCam, Math.min(1, dt * 8.5));
-  camera.lookAt(player.pos.x, player.pos.y + 0.65, player.pos.z);
 
   renderer.render(scene, camera);
 }

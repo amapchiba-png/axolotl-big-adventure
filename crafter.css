@@ -45,6 +45,234 @@ html, body {
   box-shadow: inset 0 0 100px rgba(0, 12, 18, 0.58);
 }
 
+/* 水中に潜ったときの青いフィルター演出 */
+.underwater-tint {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: radial-gradient(circle at 50% 40%, rgba(28, 155, 195, 0.16), rgba(4, 48, 72, 0.42));
+  box-shadow: inset 0 0 90px rgba(10, 92, 130, 0.52);
+}
+
+/* 一人称クロスヘア */
+.crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid rgba(220, 250, 255, 0.72);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.crosshair.targeting {
+  transform: translate(-50%, -50%) scale(1.25);
+  border-color: var(--mint);
+  box-shadow: 0 0 12px rgba(126, 242, 201, 0.75);
+}
+
+.ch-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+.env-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.env-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 209, 102, 0.18);
+  color: #ffe29a;
+  border: 1px solid rgba(255, 209, 102, 0.35);
+}
+
+.env-badge.in-water {
+  background: rgba(92, 225, 230, 0.22);
+  color: #a8f9ff;
+  border-color: rgba(92, 225, 230, 0.45);
+}
+
+.online-pill {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--mint);
+}
+
+.lock-hint {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(6, 24, 34, 0.72);
+  border: 1px solid rgba(155, 236, 248, 0.3);
+  border-radius: 999px;
+  padding: 5px 16px;
+  font-size: 11.5px;
+  color: #d6f4fa;
+  pointer-events: none;
+}
+
+/* オンラインチャットフィード */
+.chat-feed {
+  position: fixed;
+  left: 16px;
+  bottom: 122px;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.chat-msg {
+  background: rgba(5, 22, 34, 0.74);
+  border: 1px solid rgba(145, 232, 246, 0.22);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 12px;
+  color: #eef9fc;
+}
+
+/* オンラインモーダル */
+.online-desc {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #d2f0f7;
+  margin-bottom: 12px;
+}
+
+.online-name-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.online-name-row input,
+.join-row input,
+.online-chat-row input {
+  flex: 1;
+  background: rgba(2, 14, 22, 0.75);
+  border: 1px solid rgba(145, 232, 246, 0.35);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.online-section {
+  background: rgba(3, 16, 24, 0.55);
+  border: 1px solid rgba(145, 232, 246, 0.18);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  text-align: left;
+}
+
+.online-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--aqua);
+  margin-bottom: 8px;
+}
+
+.room-code-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: rgba(92, 225, 230, 0.14);
+  border: 1px solid rgba(92, 225, 230, 0.4);
+  font-size: 13px;
+}
+
+.room-code-box strong {
+  font-family: 'Quicksand', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.1em;
+  color: var(--gold);
+}
+
+.join-row, .online-chat-row {
+  display: flex;
+  gap: 8px;
+}
+
+.join-btn {
+  width: 90px;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.mini-btn {
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(155, 236, 248, 0.4);
+  background: rgba(92, 225, 230, 0.2);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.online-status {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--mint);
+  margin: 8px 0 10px;
+}
+
+.online-chat-row {
+  margin-bottom: 10px;
+}
+
+.secondary-btn {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 13px;
+  border: 1px solid rgba(155, 236, 248, 0.34);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.title-sub-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
 .hidden {
   display: none !important;
 }

@@ -3,11 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ウーパー・クラフター 〜ソチミルコ湖テラフォーミング〜</title>
+  <title>ウーパー・プラネットクラフター 〜新天地アクア・ノヴァ〜</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="crafter.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script type="importmap">
     {
       "imports": {
@@ -19,20 +20,31 @@
 <body>
   <div id="app">
     <div id="canvas-container"></div>
-    <div class="water-vignette" aria-hidden="true"></div>
+    <div class="underwater-tint hidden" id="underwater-tint" aria-hidden="true"></div>
 
-    <!-- 右上コントロール -->
+    <!-- 一人称クロスヘア（照準） -->
+    <div class="crosshair hidden" id="crosshair" aria-hidden="true">
+      <div class="ch-dot"></div>
+    </div>
+
+    <!-- 右上常設コントロール（更新・オンライン・通信・ガイド・音） -->
     <div class="top-controls">
-      <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF">🔊</button>
+      <button id="btn-refresh" class="icon-btn" title="ゲームを最新に更新">🔄</button>
+      <button id="btn-online" class="icon-btn hidden" title="オンライン協力プレイ">🌐</button>
       <button id="btn-comms" class="icon-btn hidden" title="受信メッセージ">📡</button>
       <button id="btn-help" class="icon-btn hidden" title="操作ガイド">❓</button>
+      <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF">🔊</button>
     </div>
 
     <!-- HUD -->
     <div id="hud" class="hud hidden">
-      <!-- 左上：酸素・電力・インベントリ -->
+      <!-- 左上：酸素・電力・環境状態・インベントリ -->
       <div class="hud-left">
         <div class="panel vital-panel">
+          <div class="env-row">
+            <span class="env-badge" id="env-badge">🏜️ 陸地（歩行）</span>
+            <span class="online-pill hidden" id="online-pill">🌐 接続中: <strong id="online-count">1</strong>人</span>
+          </div>
           <div class="vital-row">
             <span class="vital-label o2-color">🫧 O2</span>
             <div class="bar-track"><div class="bar-fill o2-fill" id="o2-fill"></div></div>
@@ -40,62 +52,113 @@
           </div>
           <div class="vital-row">
             <span class="vital-label pwr-color">⚡ 電力</span>
-            <div class="power-text" id="power-text">10 / 10 kW</div>
+            <div class="power-text" id="power-text">0 / 12 kW</div>
             <span class="power-badge ok" id="power-badge">正常</span>
           </div>
         </div>
 
         <div class="panel inv-panel">
-          <div class="panel-title">🎒 採取した資源</div>
+          <div class="panel-title">🎒 惑星の資源</div>
           <div class="inv-grid">
-            <div class="inv-item"><span>♻️ プラ</span><strong id="inv-plastic">0</strong></div>
-            <div class="inv-item"><span>🪨 鉱石</span><strong id="inv-mineral">0</strong></div>
-            <div class="inv-item"><span>🌱 種</span><strong id="inv-seed">0</strong></div>
-            <div class="inv-item"><span>💎 水晶</span><strong id="inv-crystal">0</strong></div>
-            <div class="inv-item"><span>🔋 コア</span><strong id="inv-core">0</strong></div>
+            <div class="inv-item"><span>❄️ 氷塊</span><strong id="inv-ice">0</strong></div>
+            <div class="inv-item"><span>⚙️ チタン</span><strong id="inv-titanium">0</strong></div>
+            <div class="inv-item"><span>🫧 酸素鉱</span><strong id="inv-cobalt">0</strong></div>
+            <div class="inv-item"><span>🧲 シリコン</span><strong id="inv-silicon">0</strong></div>
+            <div class="inv-item"><span>🌱 胞子</span><strong id="inv-seed">0</strong></div>
+            <div class="inv-item"><span>💎 熱核</span><strong id="inv-iridium">0</strong></div>
           </div>
         </div>
       </div>
 
-      <!-- 右上：テラフォーミング指数 (LTI) パネル -->
+      <!-- 右上：惑星テラフォーミング指数 (Ti) パネル -->
       <div class="hud-right">
         <div class="panel lti-panel">
-          <div class="lti-stage-badge" id="lti-stage">STAGE 0: 濁った汚染湖</div>
+          <div class="lti-stage-badge" id="lti-stage">STAGE 0: 荒涼とした赤い惑星</div>
           <div class="lti-main">
-            <span class="lti-label">LTI (湖再生指数)</span>
+            <span class="lti-label">Ti (惑星テラフォーミング指数)</span>
             <strong class="lti-value" id="lti-value">0.0</strong>
             <span class="lti-rate" id="lti-rate">+0.0 /秒</span>
           </div>
           <div class="lti-progress-track">
             <div class="lti-progress-fill" id="lti-progress-fill"></div>
           </div>
-          <div class="lti-next" id="lti-next">次の変化: 澄み始める運河 (150 LTI)</div>
+          <div class="lti-next" id="lti-next">次の変化: 青い空の誕生 (160 Ti)</div>
 
           <div class="metrics-grid">
-            <div class="metric-row"><span>💧 水質浄化</span><strong id="m-purify">0.0</strong></div>
-            <div class="metric-row"><span>🫧 溶存酸素</span><strong id="m-oxygen">0.0</strong></div>
-            <div class="metric-row"><span>❄️ 水温冷却</span><strong id="m-cooling">0.0</strong></div>
+            <div class="metric-row"><span>🔥 熱量</span><strong id="m-heat">0.0</strong></div>
+            <div class="metric-row"><span>🫧 酸素</span><strong id="m-oxygen">0.0</strong></div>
+            <div class="metric-row"><span>💧 水量</span><strong id="m-water">0.0</strong></div>
             <div class="metric-row"><span>🌿 生態系</span><strong id="m-biomass">0.0</strong></div>
           </div>
-          <div class="next-unlock" id="next-unlock">🔓 次解放: チナンパ浮島 (80 LTI)</div>
+          <div class="next-unlock" id="next-unlock">🔓 次解放: 大気凝縮機 (90 Ti)</div>
         </div>
       </div>
 
-      <!-- 中央：ターゲット案内・建築モード表示・トースト -->
+      <!-- 一人称マウスロック案内 -->
+      <div class="lock-hint" id="lock-hint">
+        🖱️ 画面クリックで一人称視点ロック（Escでカーソル表示 / Q・Eでも回転可）
+      </div>
+
+      <!-- 中央下：ターゲット案内・建築モード表示・トースト -->
       <div class="center-prompt hidden" id="center-prompt">[クリック / F] 採取する</div>
       <div class="build-mode-banner hidden" id="build-mode-banner">
-        🛠️ 建築モード: <strong id="build-selected-name">水流タービン</strong> — 左クリックで配置 / 右クリック・Escで解除
+        🛠️ 建築モード: <strong id="build-selected-name">風力タービン</strong> — 左クリック/Fで建設 / 右クリック・Escで解除
       </div>
       <div class="toast-stack" id="toast-stack"></div>
 
-      <!-- 下部：クラフト＆建築ツールバー -->
+      <!-- 左下：オンラインミニチャット -->
+      <div class="chat-feed hidden" id="chat-feed"></div>
+
+      <!-- 下部：クラフト＆建築バー -->
       <div class="build-bar" id="build-bar"></div>
+    </div>
+
+    <!-- オンライン協力プレイモーダル -->
+    <div id="online-modal" class="overlay hidden">
+      <div class="glass-card online-card">
+        <h2 class="modal-title">🌐 オンライン協力プレイ (P2P)</h2>
+        <p class="online-desc">
+          同じルームコードで繋がると、友達が3Dウーパールーパーとして一緒に惑星を探索・建築できます！
+        </p>
+
+        <div class="online-name-row">
+          <label for="player-name-input">あなたの名前</label>
+          <input id="player-name-input" type="text" maxlength="12" value="ウーパー隊員" />
+        </div>
+
+        <div class="online-section">
+          <div class="online-sub">① 新しく惑星ルームを作る（ホスト）</div>
+          <button class="primary-btn" id="btn-host-room">🚀 ルームを作成してコード発行</button>
+          <div class="room-code-box hidden" id="room-code-box">
+            <span>ルームコード:</span>
+            <strong id="my-room-code">AXO-0000</strong>
+            <button class="mini-btn" id="btn-copy-code" type="button">コピー</button>
+          </div>
+        </div>
+
+        <div class="online-section">
+          <div class="online-sub">② 友達の惑星に参加する（ゲスト）</div>
+          <div class="join-row">
+            <input id="join-code-input" type="text" placeholder="例: AXO-1234" maxlength="12" />
+            <button class="primary-btn join-btn" id="btn-join-room">参加</button>
+          </div>
+        </div>
+
+        <div class="online-status" id="online-status">未接続（ソロプレイ中）</div>
+
+        <div class="online-chat-row hidden" id="online-chat-row">
+          <input id="chat-input" type="text" placeholder="みんなへメッセージ送信..." maxlength="60" />
+          <button class="mini-btn" id="btn-send-chat" type="button">送信</button>
+        </div>
+
+        <button class="secondary-btn" id="btn-close-online">ゲームへ戻る</button>
+      </div>
     </div>
 
     <!-- 通信メッセージモーダル -->
     <div id="comms-modal" class="overlay hidden">
       <div class="glass-card comms-card">
-        <h2 class="modal-title">📡 ソチミルコ保護通信ログ</h2>
+        <h2 class="modal-title">📡 地球脱出船・開拓通信ログ</h2>
         <div class="comms-list" id="comms-list"></div>
         <button class="primary-btn" id="btn-close-comms">閉じる</button>
       </div>
@@ -104,18 +167,18 @@
     <!-- 操作ガイドモーダル -->
     <div id="help-modal" class="overlay hidden">
       <div class="glass-card help-card">
-        <h2 class="modal-title">🎮 ウーパー・クラフター 操作ガイド</h2>
+        <h2 class="modal-title">🎮 一人称プラネットクラフター 操作ガイド</h2>
         <div class="help-grid">
-          <div><strong>W / A / S / D（矢印）</strong></div><div>3D水中を泳ぐ</div>
-          <div><strong>Space / Shift(C)</strong></div><div>浮上 / 潜行</div>
-          <div><strong>Q / E または右ドラッグ</strong></div><div>カメラを回転</div>
-          <div><strong>左クリック / F</strong></div><div>目の前の資源を吸引採取</div>
-          <div><strong>1〜7 / 下部バー</strong></div><div>設備を選んで建築モードへ</div>
-          <div><strong>建築中に左クリック</strong></div><div>3D空間に設備を建設</div>
-          <div><strong>右クリック / Esc</strong></div><div>建築モード解除</div>
+          <div><strong>画面クリック</strong></div><div>一人称マウス視点ロック（Escで解除）</div>
+          <div><strong>W / A / S / D</strong></div><div>歩く（陸） / 3D遊泳（水中）</div>
+          <div><strong>Space / Shift(C)</strong></div><div>ジャンプ（陸） / 浮上・潜行（水中）</div>
+          <div><strong>左クリック / F</strong></div><div>照準先の資源を採取 / 設備を建設</div>
+          <div><strong>1〜7 / 下部バー</strong></div><div>建築レシピを選択（右クリックで解除）</div>
+          <div><strong>🌐 ボタン</strong></div><div>オンライン協力プレイ（ルーム作成・参加）</div>
+          <div><strong>🔄 ボタン</strong></div><div>ゲームを最新バージョンに更新</div>
         </div>
         <div class="help-tip">
-          💡 <strong>酸素（O2）</strong>が減ったら水面へ浮上するか、中央の保護拠点・エアレーター・保護ドームの近くへ戻ると回復します！
+          💡 最初は乾いた赤い惑星ですが、<strong>氷塊</strong>や<strong>チタン</strong>を集めてヒーター・酸素機・大気凝縮機を建てると、やがて雨が降って<strong>本物の湖</strong>が誕生し、陸と水中の両方を冒険できるようになります！
         </div>
         <div class="help-actions">
           <button class="primary-btn" id="btn-close-help">閉じる</button>
@@ -127,18 +190,18 @@
     <!-- タイトル画面 -->
     <main id="title-screen" class="overlay">
       <div class="glass-card title-card">
-        <div class="title-badge">3D UNDERWATER TERRAFORMING</div>
+        <div class="title-badge">FIRST-PERSON 3D PLANET CRAFTER &amp; ONLINE CO-OP</div>
         <h1 class="game-title">
-          ウーパー・クラフター
-          <span class="game-subtitle">〜 ソチミルコ湖テラフォーミング計画 〜</span>
+          ウーパー・プラネットクラフター
+          <span class="game-subtitle">〜 地球脱出・新天地アクア・ノヴァ開拓計画 〜</span>
         </h1>
         <p class="title-desc">
-          濁って荒れ果てたソチミルコ湖を、資源採取とクラフト＆建築でゼロから再生！<br />
-          LTI（湖再生指数）を上げると、水の色・光・水草・仲間ウーパーがリアルタイムに蘇ります。
+          環境悪化した地球から宇宙ポッドで辿り着いた、乾いた赤い惑星「アクア・ノヴァ」。<br />
+          一人称視点で陸と水を駆け巡り、ウーパーたちが幸せに暮らせる青い星へテラフォーミングしよう！
         </p>
 
         <div class="morph-section">
-          <div class="section-label">主人公ウーパーを選ぶ</div>
+          <div class="section-label">あなたのウーパー（オンライン時の姿）</div>
           <div class="morph-selector">
             <button class="morph-btn active" data-morph="leucistic">
               <span class="morph-swatch swatch-leucistic"></span><span>リューシ</span>
@@ -156,8 +219,11 @@
         </div>
 
         <div class="title-actions">
-          <button id="btn-start" class="primary-btn">テラフォーミングをはじめる</button>
-          <a href="rpg.html" class="secondary-link">⚔️ 前作「3D環境ストーリーRPG版」を遊ぶ</a>
+          <button id="btn-start" class="primary-btn">🚀 新天地の開拓をはじめる</button>
+          <div class="title-sub-row">
+            <button id="btn-title-refresh" class="secondary-btn" type="button">🔄 最新版に更新</button>
+            <a href="rpg.html" class="secondary-link">⚔️ 前作RPG版</a>
+          </div>
         </div>
       </div>
     </main>
@@ -165,15 +231,13 @@
     <!-- テラフォーミング完了祝福モーダル -->
     <div id="victory-modal" class="overlay hidden">
       <div class="glass-card victory-card">
-        <div class="title-badge">TERRAFORMING COMPLETE!</div>
-        <h2 class="victory-title">🌈 ソチミルコ湖が「碧の楽園」へ蘇った！</h2>
+        <div class="title-badge">PLANET TERRAFORMING COMPLETE!</div>
+        <h2 class="victory-title">🌏 新天地「アクア・ノヴァ」がウーパーの楽園に！</h2>
         <p class="victory-desc">
-          あなたのクラフトと環境再生の力で、濁っていた湖は透き通るエメラルドブルーに生まれ変わりました！<br />
-          水草が揺れ、野生の仲間ウーパールーパーたちが安心して泳ぎ回っています。
+          乾いた赤い星に青い空と豊かな湖、緑の陸地が誕生しました！<br />
+          地球から移住してきたたくさんのウーパールーパーたちが、水辺で元気に暮らしています。
         </p>
-        <div class="victory-actions">
-          <button class="primary-btn" id="btn-keep-building">このまま湖づくりを続ける</button>
-        </div>
+        <button class="primary-btn" id="btn-keep-building">このまま開拓を続ける</button>
       </div>
     </div>
   </div>

@@ -611,13 +611,13 @@ html, body {
 }
 
 .build-slot {
-  width: 112px;
+  width: 92px;
   flex-shrink: 0;
   background: var(--glass-bg);
   border: 1.5px solid var(--glass-border);
   backdrop-filter: blur(12px);
-  border-radius: 15px;
-  padding: 7px 6px 6px;
+  border-radius: 13px;
+  padding: 6px 4px 5px;
   color: var(--text-main);
   font-family: inherit;
   cursor: pointer;

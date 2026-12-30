@@ -145,13 +145,25 @@ scene.add(camera);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.12;
 container.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xffe6d4, 0x262022, 1.35));
-const sunLight = new THREE.DirectionalLight(0xfff4e0, 1.5);
-sunLight.position.set(36, 65, 22);
+scene.add(new THREE.HemisphereLight(0xffe9d6, 0x242126, 1.25));
+const sunLight = new THREE.DirectionalLight(0xfff5e4, 1.7);
+sunLight.position.set(55, 85, 38);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 220;
+const d = 90;
+sunLight.shadow.camera.left = -d;
+sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d;
+sunLight.shadow.camera.bottom = -d;
+sunLight.shadow.bias = -0.0005;
 scene.add(sunLight);
 
 // === 一人称の手元マルチツール（カメラ右下に追従するウーパーの手＆ツール） ===
@@ -198,7 +210,7 @@ const state = {
   metrics: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
   stageIdx: 0,
   victoryShown: false,
-  unlockedIds: ['wind', 'heater', 'o2gen'],
+  unlockedIds: ['wind', 'heater', 'vegetube'],
   comms: []
 };
 
@@ -677,9 +689,10 @@ window.addEventListener('keydown', (e) => {
     if (selectedBuildId) tryPlaceSelectedBuilding();
     else tryCollectAimed();
   }
-  const match = /^Digit([1-7])$/.exec(e.code);
-  if (match) {
-    const b = BUILDINGS[Number(match[1]) - 1];
+  const keyMap = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+  const idx = keyMap.indexOf(e.code);
+  if (idx !== -1) {
+    const b = BUILDINGS[idx];
     if (b && (getTi() >= b.unlockTi || state.unlockedIds.includes(b.id))) {
       selectBuild(selectedBuildId === b.id ? null : b.id);
     }

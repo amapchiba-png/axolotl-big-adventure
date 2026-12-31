@@ -1,7 +1,17 @@
 import * as THREE from 'three';
 import { Axolotl3D } from './axolotl3d.js';
 
-export const PLANET_RADIUS = 120;
+export const PLANET_RADIUS = 420;
+export const GRID_SIZE = 4.0;
+
+export function getBiomeName(x, z) {
+  const dist = Math.hypot(x, z);
+  if (dist < 78) return '中央：不時着盆地（中央湖エリア）';
+  if (x >= 0 && z < 0) return '北東：イリジウム渓谷';
+  if (x < 0 && z < 0) return '北西：氷の氷河谷';
+  if (x >= 0 && z >= 0) return '南東：墜落母船の残骸エリア';
+  return '南西：大アーチ峡谷';
+}
 
 // === 物理ベース環境反射マップ（金属・ガラス・氷・水面が現実の空と太陽を反射！） ===
 export function buildRealisticEnvironment(renderer, scene) {
@@ -133,20 +143,53 @@ function createMetalPanelTexture() {
   return new THREE.CanvasTexture(c);
 }
 
+function createGratingTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(4, 4, 248, 248);
+  ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 3;
+  for (let i = 16; i < 256; i += 16) {
+    ctx.beginPath(); ctx.moveTo(i, 8); ctx.lineTo(i, 248); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(8, i); ctx.lineTo(248, i); ctx.stroke();
+  }
+  // コーナーの安全イエローストライプ
+  ctx.fillStyle = '#eab308';
+  ctx.fillRect(6, 6, 32, 8);
+  ctx.fillRect(218, 6, 32, 8);
+  ctx.fillRect(6, 242, 32, 8);
+  ctx.fillRect(218, 242, 32, 8);
+  return new THREE.CanvasTexture(c);
+}
+
 const SOLAR_TEX = createSolarTexture();
 const METAL_TEX = createMetalPanelTexture();
+const GRATING_TEX = createGratingTexture();
 
-// 中央の高台（宇宙ポッド）、周囲の湖クレーター盆地、外周のリアルな山脈
+// 半径420mの超広大地形（中央湖盆地＋4方向の個性的な峡谷・氷河・高台・外周大山脈）
 export function getTerrainY(x, z) {
   const dist = Math.hypot(x, z);
-  const centerIsland = Math.exp(-(dist * dist) / 230) * 5.4;
-  const basinRing = Math.exp(-Math.pow((dist - 40) / 19, 2)) * -5.8;
-  const outerMountains = Math.max(0, (dist - 62) * 0.24);
-  const ridge =
-    Math.sin(x * 0.055) * Math.cos(z * 0.055) * 2.3 +
-    Math.sin(x * 0.13 + z * 0.11) * 0.85 +
-    Math.cos(x * 0.24 - z * 0.19) * 0.35;
-  return -0.6 + centerIsland + basinRing + outerMountains + ridge;
+  // 中央の高台（宇宙ポッドの島）
+  const centerIsland = Math.exp(-(dist * dist) / 320) * 5.6;
+  // 中央の広大な湖クレーター盆地（半径24〜82m）
+  const basinRing = Math.exp(-Math.pow((dist - 50) / 26, 2)) * -6.2;
+  // 遠方にも点在するサブ湖・渓谷のくぼみ
+  const valleyWaves =
+    Math.sin(x * 0.022) * Math.cos(z * 0.022) * 8.5 +
+    Math.sin(x * 0.052 + z * 0.044) * 3.2 +
+    Math.cos(x * 0.12 - z * 0.1) * 1.1;
+  // 外周の壮大な山脈（半径290m以降）
+  const outerMountains = Math.max(0, (dist - 280) * 0.28);
+  // 中央付近は穏やかに
+  const farBlend = Math.min(1, Math.max(0, (dist - 24) / 55));
+
+  return -0.6 + centerIsland + basinRing + valleyWaves * farBlend + outerMountains;
 }
 
 export const RESOURCE_DEFS = {
@@ -158,65 +201,75 @@ export const RESOURCE_DEFS = {
   iridium: { name: 'イリジウム熱核', icon: '💎', color: 0xff4d5a }
 };
 
-// 全12種類のフルラインナップ・テラフォーミング設備！
+// 全14種類のフルラインナップ設備（足場・階段を含む完全再現！）
 export const BUILDINGS = [
   {
-    id: 'wind', key: '1', name: '風力タービン', icon: '🌀', unlockTi: 0,
+    id: 'foundation', key: '1', name: '金属足場 (4x4)', icon: '🧱', unlockTi: 0,
+    power: 0, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
+    cost: { titanium: 1 }, snapGrid: true, isSurface: true, desc: '繋げて空中・湖上デッキ建築！'
+  },
+  {
+    id: 'stairs', key: '2', name: '連絡階段', icon: '🪜', unlockTi: 0,
+    power: 0, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
+    cost: { titanium: 1 }, snapGrid: true, desc: '足場・屋根へ歩いて登れる (R回転)'
+  },
+  {
+    id: 'habitat', key: '3', name: '居住モジュール', icon: '🏠', unlockTi: 0,
+    power: -2, rates: { heat: 0.5, oxygen: 1.8, water: 0, biomass: 0 },
+    cost: { titanium: 2, silicon: 1 }, snapGrid: true, isSurface: true, o2Refill: true, desc: '4x4基地 (屋根に建築可・O2回復)'
+  },
+  {
+    id: 'wind', key: '4', name: '風力タービン', icon: '🌀', unlockTi: 0,
     power: 12, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
     cost: { titanium: 2 }, desc: '電力 +12 kW'
   },
   {
-    id: 'heater', key: '2', name: 'ヒーター T1', icon: '🔥', unlockTi: 0,
+    id: 'heater', key: '5', name: 'ヒーター T1', icon: '🔥', unlockTi: 0,
     power: -3, rates: { heat: 3.0, oxygen: 0, water: 0.8, biomass: 0 },
     cost: { titanium: 2, silicon: 1, ice: 1 }, desc: '熱量 +3.0/s'
   },
   {
-    id: 'vegetube', key: '3', name: '酸素発生機', icon: '🫧', unlockTi: 0,
+    id: 'vegetube', key: '6', name: '酸素発生機', icon: '🫧', unlockTi: 0,
     power: -4, rates: { heat: 0.3, oxygen: 3.5, water: 0, biomass: 0.4 },
     cost: { cobalt: 2, titanium: 1, ice: 1 }, o2Refill: true, desc: '酸素 +3.5/s (O2回復)'
   },
   {
-    id: 'drill', key: '4', name: '自動採掘ドリル', icon: '⛏️', unlockTi: 40,
+    id: 'drill', key: '7', name: '自動採掘ドリル', icon: '⛏️', unlockTi: 40,
     power: -5, rates: { heat: 2.2, oxygen: 0.8, water: 0.5, biomass: 0 },
     cost: { titanium: 2, silicon: 1, cobalt: 1 }, minesResource: true, desc: '熱+2.2/s＆自動採掘'
   },
   {
-    id: 'habitat', key: '5', name: '居住モジュール', icon: '🏠', unlockTi: 70,
-    power: -2, rates: { heat: 0.5, oxygen: 1.5, water: 0, biomass: 0 },
-    cost: { titanium: 3, silicon: 2, cobalt: 1 }, o2Refill: true, desc: '前線基地 (広域O2回復)'
-  },
-  {
-    id: 'solar', key: '6', name: 'ソーラーパネル', icon: '☀️', unlockTi: 120,
+    id: 'solar', key: '8', name: 'ソーラーパネル', icon: '☀️', unlockTi: 100,
     power: 28, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
     cost: { silicon: 2, titanium: 2, cobalt: 1 }, desc: '電力 +28 kW'
   },
   {
-    id: 'condenser', key: '7', name: '大気凝縮機', icon: '💧', unlockTi: 200,
+    id: 'condenser', key: '9', name: '大気凝縮機', icon: '💧', unlockTi: 180,
     power: -7, rates: { heat: 0.8, oxygen: 1.0, water: 5.8, biomass: 0.6 },
     cost: { ice: 3, titanium: 2, silicon: 1 }, desc: '水量 +5.8/s（湖を形成）'
   },
   {
-    id: 'spreader', key: '8', name: '水草スプレッダー', icon: '🌿', unlockTi: 380,
+    id: 'spreader', key: '0', name: '水草スプレッダー', icon: '🌿', unlockTi: 360,
     power: -8, rates: { heat: 0.8, oxygen: 4.0, water: 2.2, biomass: 8.5 },
     cost: { seed: 2, ice: 2, titanium: 2 }, desc: '生態系 +8.5/s（緑化）'
   },
   {
-    id: 'reactor', key: '9', name: '核融合炉', icon: '⚛️', unlockTi: 620,
+    id: 'reactor', key: '-', name: '核融合炉', icon: '⚛️', unlockTi: 620,
     power: 85, rates: { heat: 4.5, oxygen: 0, water: 0, biomass: 0 },
     cost: { iridium: 2, titanium: 3, silicon: 2 }, desc: '大電力 +85 kW・熱+4.5/s'
   },
   {
-    id: 'biodome', key: '0', name: 'ウーパー保護ドーム', icon: '🏡', unlockTi: 900,
+    id: 'biodome', key: '=', name: 'ウーパー保護ドーム', icon: '🏡', unlockTi: 900,
     power: -14, rates: { heat: 2.0, oxygen: 8.5, water: 5.0, biomass: 16.0 },
     cost: { titanium: 3, ice: 3, seed: 2, silicon: 2 }, o2Refill: true, spawnsFriend: true, desc: '生態系 +16/s (仲間移住)'
   },
   {
-    id: 'rocket', key: '-', name: 'ロケット発射台', icon: '🚀', unlockTi: 1350,
+    id: 'rocket', key: '[', name: 'ロケット発射台', icon: '🚀', unlockTi: 1350,
     power: -18, rates: { heat: 9.0, oxygen: 9.0, water: 9.0, biomass: 9.0 },
     cost: { titanium: 4, iridium: 2, silicon: 2, cobalt: 2 }, desc: '全指標 +9.0/s（衛星展開）'
   },
   {
-    id: 'optimizer', key: '=', name: '惑星オプティマイザー', icon: '📡', unlockTi: 1850,
+    id: 'optimizer', key: ']', name: '惑星オプティマイザー', icon: '📡', unlockTi: 1850,
     power: -24, rates: { heat: 14.0, oxygen: 14.0, water: 14.0, biomass: 18.0 },
     cost: { iridium: 3, ice: 3, seed: 3, titanium: 4 }, o2Refill: true, spawnsFriend: true, desc: '最終装置 全指標超ブースト'
   }
@@ -339,7 +392,46 @@ export function createBuildingMesh(typeId, isGhost = false) {
       ...extra
     });
 
-  if (typeId === 'wind') {
+  if (typeId === 'foundation') {
+    // The Planet Crafter 完全再現：グレーチング金属足場 (4x4m) + 4隅の自動伸縮支柱脚！
+    const deck = new THREE.Mesh(
+      new THREE.BoxGeometry(4.0, 0.34, 4.0),
+      mkMat(0xd8e2ec, { map: GRATING_TEX, metalness: 0.55, roughness: 0.38 })
+    );
+    deck.position.y = 0.17;
+    g.add(deck);
+    // 崖や湖の上でもしっかり地面まで届く長い4本の金属支柱
+    const legGeo = new THREE.CylinderGeometry(0.14, 0.18, 12.0, 8);
+    const legMat = mkMat(0x475569, { metalness: 0.65 });
+    for (const [lx, lz] of [[-1.75, -1.75], [1.75, -1.75], [-1.75, 1.75], [1.75, 1.75]]) {
+      const leg = new THREE.Mesh(legGeo, legMat);
+      leg.position.set(lx, -6.0, lz);
+      g.add(leg);
+    }
+  } else if (typeId === 'stairs') {
+    // 手すり付き連絡階段（10段ステップ：+Z下端 → -Z上端へ3.0m上昇）
+    const stepMat = mkMat(0xcbd5e1, { map: GRATING_TEX, metalness: 0.5 });
+    const railMat = mkMat(0xf59e0b, { metalness: 0.45 });
+    const steps = 10;
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.24, 0.46), stepMat);
+      step.position.set(0, t * 3.0 - 0.1, 2.0 - t * 4.0);
+      g.add(step);
+    }
+    // 左右の傾斜ビーム＆手すり
+    for (const sx of [-1.75, 1.75]) {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.25, 5.0), mkMat(0x475569));
+      beam.position.set(sx, 1.4, 0);
+      beam.rotation.x = Math.atan2(3.0, 4.0);
+      g.add(beam);
+
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 5.0), railMat);
+      rail.position.set(sx, 2.35, 0);
+      rail.rotation.x = Math.atan2(3.0, 4.0);
+      g.add(rail);
+    }
+  } else if (typeId === 'wind') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.85, 0.6, 10), mkMat(0x52606d));
     base.position.y = 0.3; g.add(base);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 5.2, 12), mkMat(0xe2e8f0, { map: METAL_TEX }));
@@ -393,18 +485,13 @@ export function createBuildingMesh(typeId, isGhost = false) {
     light.position.y = 3.5; g.add(light);
     animParts.push({ obj: bit, axis: 'y', speed: 9.0 });
   } else if (typeId === 'habitat') {
-    // SF居住モジュール（金属外壁＋大型ガラス窓＋エアロック扉）
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.1, 4.6), mkMat(0xe2e8f0, { map: METAL_TEX }));
-    body.position.y = 1.75; g.add(body);
-    const legs = [[-2, -2], [2, -2], [-2, 2], [2, 2]];
-    for (const [lx, lz] of legs) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.8, 8), mkMat(0x475569));
-      leg.position.set(lx, 0.4, lz); g.add(leg);
-    }
-    const win = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.4, 4.72), mkMat(0x7ef2ff, { emissive: 0x2ec4e6, emissiveIntensity: 0.35, transparent: true, opacity: isGhost ? 0.35 : 0.65 }));
-    win.position.y = 1.9; g.add(win);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.2, 0.3), mkMat(0x334155));
-    door.position.set(0, 1.35, 2.38); g.add(door);
+    // 4x4mグリッド完全対応のSF居住モジュール（金属外壁＋大型ガラス窓＋エアロック扉）
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.0, 3.0, 4.0), mkMat(0xe2e8f0, { map: METAL_TEX }));
+    body.position.y = 1.5; g.add(body);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.35, 4.08), mkMat(0x7ef2ff, { emissive: 0x2ec4e6, emissiveIntensity: 0.35, transparent: true, opacity: isGhost ? 0.35 : 0.65 }));
+    win.position.y = 1.65; g.add(win);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.1, 0.22), mkMat(0x334155));
+    door.position.set(0, 1.1, 2.04); g.add(door);
   } else if (typeId === 'solar') {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 2.2, 10), mkMat(0x64748b));
     pole.position.y = 1.1; g.add(pole);
@@ -493,6 +580,7 @@ export class PlanetWorld3D {
     this.podPos = new THREE.Vector3(0, getTerrainY(0, 0), 0);
     this.resourceNodes = [];
     this.placedBuildings = [];
+    this.buildableSurfaces = []; // レイキャスト対象（地形＋足場＋居住モジュール屋根）
     this.landTrees = [];
     this.waterKelp = [];
     this.clouds = [];
@@ -511,6 +599,7 @@ export class PlanetWorld3D {
     this._buildTerrain();
     this._buildWaterPlane();
     this._buildLandingPod();
+    this._buildBiomeLandmarks();
     this._buildGrowingNature();
     this._buildRainParticles();
     this._spawnInitialResources();
@@ -525,7 +614,7 @@ export class PlanetWorld3D {
       sunDir: { value: sunDir }
     };
     const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(230, 32, 20),
+      new THREE.SphereGeometry(620, 32, 20),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
@@ -581,8 +670,8 @@ export class PlanetWorld3D {
   }
 
   _buildTerrain() {
-    const size = PLANET_RADIUS * 2.4;
-    const geo = new THREE.PlaneGeometry(size, size, 128, 128);
+    const size = PLANET_RADIUS * 2.25;
+    const geo = new THREE.PlaneGeometry(size, size, 160, 160);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -590,14 +679,15 @@ export class PlanetWorld3D {
     }
     geo.computeVertexNormals();
 
-    // 標高・傾斜角で塗り分けるマルチバイオーム頂点カラー
     const colors = new Float32Array(pos.count * 3);
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     this.terrainGeo = geo;
     this._updateTerrainBiomeColors(0);
 
     const terrainTex = createTerrainTexture('#d8cec4', '#9e8c7e', '#ece4dc');
+    terrainTex.repeat.set(55, 55);
     const bumpTex = createTerrainTexture('#808080', '#484848', '#b8b8b8');
+    bumpTex.repeat.set(55, 55);
     this.terrainMat = new THREE.MeshStandardMaterial({
       map: terrainTex,
       bumpMap: bumpTex,
@@ -609,8 +699,9 @@ export class PlanetWorld3D {
     this.terrainMesh = new THREE.Mesh(geo, this.terrainMat);
     this.terrainMesh.receiveShadow = true;
     this.scene.add(this.terrainMesh);
+    this.buildableSurfaces.push(this.terrainMesh);
 
-    // リアルな地層岩（物理コライダー付き！）
+    // 広大な惑星に点在する地層岩（140個）
     const rockGeo = new THREE.DodecahedronGeometry(1, 2);
     const rockTex = createTerrainTexture('#8e7b70', '#5c4d44', '#b0a096');
     this.rockMat = new THREE.MeshStandardMaterial({
@@ -620,16 +711,16 @@ export class PlanetWorld3D {
       color: 0x7c4a38,
       roughness: 0.88
     });
-    for (let i = 0; i < 68; i++) {
+    for (let i = 0; i < 140; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 14 + Math.random() * (PLANET_RADIUS - 18);
+      const r = 18 + Math.random() * (PLANET_RADIUS - 36);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       const y = getTerrainY(x, z);
-      const s = 1.4 + Math.random() * 4.5;
+      const s = 1.8 + Math.random() * 6.8;
       const rock = new THREE.Mesh(rockGeo, this.rockMat);
       rock.position.set(x, y + s * 0.3, z);
-      rock.scale.set(s * 1.25, s * 0.68, s);
+      rock.scale.set(s * 1.3, s * 0.7, s);
       rock.rotation.set(Math.random(), Math.random(), Math.random());
       rock.castShadow = true;
       rock.receiveShadow = true;
@@ -637,6 +728,52 @@ export class PlanetWorld3D {
       if (this.physics) {
         this.physics.addStaticCylinder(x, y - 0.5, z, s * 0.95, s * 0.95);
       }
+    }
+  }
+
+  _buildBiomeLandmarks() {
+    // 1. 南東：墜落した巨大母船の残骸（全長45m級ランドマーク！）
+    const wx = 145, wz = 125;
+    const wy = getTerrainY(wx, wz);
+    const wreck = new THREE.Group();
+    wreck.position.set(wx, wy + 5, wz);
+    wreck.rotation.set(0.28, -0.65, 0.22);
+    const hullMat = new THREE.MeshStandardMaterial({ map: METAL_TEX, color: 0x8b98a6, roughness: 0.65, metalness: 0.55 });
+    const mainHull = new THREE.Mesh(new THREE.CylinderGeometry(8, 11, 44, 16), hullMat);
+    mainHull.rotation.z = Math.PI / 2;
+    wreck.add(mainHull);
+    const engine = new THREE.Mesh(new THREE.CylinderGeometry(5, 6.5, 10, 12), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 }));
+    engine.rotation.z = Math.PI / 2;
+    engine.position.x = -24;
+    wreck.add(engine);
+    const redBeacon = new THREE.PointLight(0xff4d5a, 8, 60);
+    redBeacon.position.set(16, 12, 0);
+    wreck.add(redBeacon);
+    this.scene.add(wreck);
+
+    // 2. 北西：氷の氷河谷（そびえ立つ巨大氷柱群）
+    const iceMat = new THREE.MeshPhysicalMaterial({
+      color: 0xd8fbff, emissive: 0x2a88a8, emissiveIntensity: 0.22, roughness: 0.1, transmission: 0.45, transparent: true, opacity: 0.85
+    });
+    for (let i = 0; i < 18; i++) {
+      const ix = -95 - Math.random() * 140;
+      const iz = -90 - Math.random() * 140;
+      const iy = getTerrainY(ix, iz);
+      const h = 10 + Math.random() * 20;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.8 + Math.random() * 3.5, h, 6), iceMat);
+      spire.position.set(ix, iy + h * 0.42, iz);
+      spire.rotation.set((Math.random() - 0.5) * 0.28, Math.random() * 3, (Math.random() - 0.5) * 0.28);
+      this.scene.add(spire);
+    }
+
+    // 3. 南西：大アーチ峡谷（巨大な自然の岩アーチ2連）
+    const archMat = new THREE.MeshStandardMaterial({ color: 0x8a523c, roughness: 0.92 });
+    for (const [ax, az, rot] of [[-120, 115, 0.4], [-175, 165, -0.3]]) {
+      const ay = getTerrainY(ax, az);
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(24, 4.2, 10, 24, Math.PI), archMat);
+      arch.position.set(ax, ay - 2, az);
+      arch.rotation.y = rot;
+      this.scene.add(arch);
     }
   }
 
@@ -795,7 +932,8 @@ export class PlanetWorld3D {
   }
 
   _spawnInitialResources() {
-    const counts = { ice: 36, titanium: 34, cobalt: 28, silicon: 24, seed: 20, iridium: 16 };
+    // 広大ワールド全体に豊富に資源を配置（＋初期周辺にもすぐ拾える資源）
+    const counts = { ice: 95, titanium: 95, cobalt: 75, silicon: 65, seed: 50, iridium: 42 };
     for (const [type, num] of Object.entries(counts)) {
       for (let i = 0; i < num; i++) this.spawnResource(type);
     }
@@ -852,20 +990,33 @@ export class PlanetWorld3D {
     return node;
   }
 
-  addPlacedBuilding(typeId, x, y, z) {
+  addPlacedBuilding(typeId, x, y, z, yaw = 0) {
     const def = BUILDINGS.find((b) => b.id === typeId);
     if (!def) return null;
     const mesh = createBuildingMesh(typeId, false);
     mesh.position.set(x, y, z);
+    mesh.rotation.y = yaw;
     this.scene.add(mesh);
 
-    if (this.physics) {
-      const colRadius = typeId === 'biodome' || typeId === 'rocket' ? 3.2 : typeId === 'habitat' ? 2.5 : 1.25;
-      const colHeight = typeId === 'habitat' ? 3.3 : typeId === 'biodome' ? 3.6 : 2.8;
-      this.physics.addStaticCylinder(x, y, z, colRadius, colHeight);
+    if (def.isSurface) {
+      this.buildableSurfaces.push(mesh);
     }
 
-    const rec = { typeId, def, mesh, pos: new THREE.Vector3(x, y, z), mineTimer: 14 };
+    if (this.physics) {
+      if (typeId === 'foundation') {
+        this.physics.addStaticBox(x, y, z, 4.0, 0.35, 4.0);
+      } else if (typeId === 'habitat') {
+        this.physics.addStaticBox(x, y, z, 4.0, 3.0, 4.0);
+      } else if (typeId === 'stairs') {
+        this.physics.addStaticRamp(x, y, z, 3.6, 3.0, 4.0, yaw);
+      } else {
+        const colRadius = typeId === 'biodome' || typeId === 'rocket' ? 3.2 : 1.25;
+        const colHeight = typeId === 'biodome' ? 3.6 : 2.8;
+        this.physics.addStaticCylinder(x, y, z, colRadius, colHeight);
+      }
+    }
+
+    const rec = { typeId, def, mesh, pos: new THREE.Vector3(x, y, z), yaw, mineTimer: 14 };
     this.placedBuildings.push(rec);
 
     if (def.spawnsFriend) {

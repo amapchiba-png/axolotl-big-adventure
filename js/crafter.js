@@ -4,7 +4,9 @@ import { PhysicsWorld } from './physics.js';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
+  GRID_SIZE,
   getTerrainY,
+  getBiomeName,
   RESOURCE_DEFS,
   BUILDINGS,
   createBuildingMesh,
@@ -115,6 +117,9 @@ const mWaterEl = document.getElementById('m-water');
 const mBiomassEl = document.getElementById('m-biomass');
 const nextUnlockEl = document.getElementById('next-unlock');
 
+const compassDir = document.getElementById('compass-dir');
+const compassBiome = document.getElementById('compass-biome');
+const compassCoords = document.getElementById('compass-coords');
 const lockHint = document.getElementById('lock-hint');
 const centerPrompt = document.getElementById('center-prompt');
 const buildModeBanner = document.getElementById('build-mode-banner');
@@ -142,7 +147,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7c412d);
 scene.fog = new THREE.FogExp2(0x7c412d, 0.011);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 260);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 680);
 scene.add(camera);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -228,7 +233,7 @@ const state = {
   metrics: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
   stageIdx: 0,
   victoryShown: false,
-  unlockedIds: ['wind', 'heater', 'vegetube'],
+  unlockedIds: ['foundation', 'stairs', 'habitat', 'wind', 'heater', 'vegetube'],
   comms: []
 };
 
@@ -251,6 +256,8 @@ let aimedResource = null;
 let selectedBuildId = null;
 let ghostMesh = null;
 let ghostPos = new THREE.Vector3();
+let buildYaw = 0;
+let gridSnapEnabled = true;
 let saveTimer = 0;
 const effects = [];
 const raycaster = new THREE.Raycaster();
@@ -258,7 +265,7 @@ const raycaster = new THREE.Raycaster();
 // === オンラインマルチプレイ ===
 const online = new OnlineManager(scene, {
   onBuild: (b) => {
-    world.addPlacedBuilding(b.id, b.x, b.y, b.z);
+    world.addPlacedBuilding(b.id, b.x, b.y, b.z, b.yaw || 0);
     sound.playChest();
     showToast(`🌐 仲間が設備を建設しました！`, '#7ef2c9');
     updateHud();
@@ -276,7 +283,7 @@ const online = new OnlineManager(scene, {
         const exists = world.placedBuildings.some(
           (pb) => pb.typeId === b.id && pb.pos.distanceTo(new THREE.Vector3(b.x, b.y, b.z)) < 0.8
         );
-        if (!exists) world.addPlacedBuilding(b.id, b.x, b.y, b.z);
+        if (!exists) world.addPlacedBuilding(b.id, b.x, b.y, b.z, b.yaw || 0);
       }
     }
     renderBuildBar();
@@ -308,7 +315,8 @@ const online = new OnlineManager(scene, {
       id: b.typeId,
       x: b.pos.x,
       y: b.pos.y,
-      z: b.pos.z
+      z: b.pos.z,
+      yaw: b.yaw || 0
     }))
   })
 });
@@ -458,8 +466,8 @@ function tryPlaceSelectedBuilding() {
     return;
   }
   spendCost(def.cost);
-  world.addPlacedBuilding(def.id, ghostPos.x, ghostPos.y, ghostPos.z);
-  online.broadcastBuild({ id: def.id, x: ghostPos.x, y: ghostPos.y, z: ghostPos.z });
+  world.addPlacedBuilding(def.id, ghostPos.x, ghostPos.y, ghostPos.z, buildYaw);
+  online.broadcastBuild({ id: def.id, x: ghostPos.x, y: ghostPos.y, z: ghostPos.z, yaw: buildYaw });
   toolRecoil = 0.22;
   sound.playChest();
   spawnSpark(ghostPos.clone().add(new THREE.Vector3(0, 1.5, 0)), 0x7ef2c9, 14);
@@ -577,7 +585,8 @@ function saveGame() {
           id: b.typeId,
           x: b.pos.x,
           y: b.pos.y,
-          z: b.pos.z
+          z: b.pos.z,
+          yaw: b.yaw || 0
         }))
       })
     );
@@ -596,7 +605,7 @@ function loadGame() {
     if (data.victoryShown) state.victoryShown = true;
     if (Array.isArray(data.unlockedIds)) state.unlockedIds = data.unlockedIds;
     if (Array.isArray(data.buildings)) {
-      for (const b of data.buildings) world.addPlacedBuilding(b.id, b.x, b.y, b.z);
+      for (const b of data.buildings) world.addPlacedBuilding(b.id, b.x, b.y, b.z, b.yaw || 0);
     }
     for (let i = 0; i <= state.stageIdx; i++) {
       pushComm(STAGES[i].commTitle, STAGES[i].commBody, false);
@@ -781,13 +790,22 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (gameState !== 'playing') return;
   if (e.code === 'Escape') selectBuild(null);
+  if (e.code === 'KeyR' && selectedBuildId) {
+    buildYaw = (buildYaw + Math.PI / 2) % (Math.PI * 2);
+    sound.playPickup();
+    showToast(`🔄 建築向きを 90° 回転`, '#aef9ff');
+  }
+  if (e.code === 'KeyT') {
+    gridSnapEnabled = !gridSnapEnabled;
+    showToast(`📐 グリッドスナップ: ${gridSnapEnabled ? 'ON (4m吸着)' : 'OFF (自由配置)'}`, '#ffd166');
+  }
   if (e.code === 'KeyG') throwPhysicsItem();
   if (e.code === 'KeyM') triggerMeteorEvent();
   if (e.code === 'KeyF' || e.code === 'Enter') {
     if (selectedBuildId) tryPlaceSelectedBuilding();
     else tryCollectAimed();
   }
-  const keyMap = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal'];
+  const keyMap = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus', 'Equal', 'BracketLeft', 'BracketRight'];
   const idx = keyMap.indexOf(e.code);
   if (idx !== -1) {
     const b = BUILDINGS[idx];
@@ -930,18 +948,24 @@ function animate() {
     if (player.inWater) {
       // 水中：3D自由遊泳
       const up = (keys['Space'] ? 1 : 0) - (keys['ShiftLeft'] || keys['ShiftRight'] || keys['KeyC'] ? 1 : 0);
-      const targetVel = new THREE.Vector3(moveDir.x * 11.5, up * 8.5, moveDir.z * 11.5);
+      const targetVel = new THREE.Vector3(moveDir.x * 13.5, up * 9.0, moveDir.z * 13.5);
       player.vel.lerp(targetVel, Math.min(1, dt * 6.5));
       player.onGround = false;
     } else {
-      // 陸地：歩行＋ジャンプ＋重力
-      const walkSpeed = 12.0;
+      // 陸地：歩行＋Shiftスプリント＋ジャンプ＋Space長押しジェットパック飛行！
+      const sprint = keys['ShiftLeft'] || keys['ShiftRight'];
+      const walkSpeed = sprint ? 22.0 : 12.5;
       player.vel.x += (moveDir.x * walkSpeed - player.vel.x) * Math.min(1, dt * 11);
       player.vel.z += (moveDir.z * walkSpeed - player.vel.z) * Math.min(1, dt * 11);
-      player.vel.y -= 24.0 * dt;
+
       if (keys['Space'] && player.onGround) {
-        player.vel.y = 9.5;
+        player.vel.y = 10.2;
         player.onGround = false;
+      } else if (keys['Space'] && !player.onGround) {
+        // ジェットパックホバー＆上昇（広大ワールドを飛び回れる！）
+        player.vel.y = Math.min(11.5, player.vel.y + 34.0 * dt);
+      } else {
+        player.vel.y -= 24.0 * dt;
       }
     }
 
@@ -1010,17 +1034,39 @@ function animate() {
     raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
 
     if (selectedBuildId && ghostMesh) {
-      const hits = raycaster.intersectObject(world.terrainMesh);
-      if (hits.length > 0 && hits[0].distance < 22) {
+      const def = BUILDINGS.find((b) => b.id === selectedBuildId);
+      // 地形だけでなく、設置済みの金属足場や居住モジュールの屋根の上にも建設可能！
+      const hits = raycaster.intersectObjects(world.buildableSurfaces, true);
+      if (hits.length > 0 && hits[0].distance < 26) {
         ghostPos.copy(hits[0].point);
       } else {
         const look = new THREE.Vector3();
         camera.getWorldDirection(look);
-        const gx = player.pos.x + look.x * 7.0;
-        const gz = player.pos.z + look.z * 7.0;
+        const gx = player.pos.x + look.x * 8.0;
+        const gz = player.pos.z + look.z * 8.0;
         ghostPos.set(gx, getTerrainY(gx, gz), gz);
       }
+      // 4mグリッドスナップ（足場・階段・居住モジュール同士がピタッと綺麗に接続！）
+      if (gridSnapEnabled && def && def.snapGrid) {
+        ghostPos.x = Math.round(ghostPos.x / GRID_SIZE) * GRID_SIZE;
+        ghostPos.z = Math.round(ghostPos.z / GRID_SIZE) * GRID_SIZE;
+        let snappedY = null;
+        for (const pb of world.placedBuildings) {
+          if (!pb.def.isSurface) continue;
+          const distXZ = Math.hypot(pb.pos.x - ghostPos.x, pb.pos.z - ghostPos.z);
+          if (distXZ <= GRID_SIZE * 1.15 && distXZ > 0.5) {
+            snappedY = pb.pos.y;
+            break;
+          }
+        }
+        if (snappedY !== null && def.id === 'foundation') {
+          ghostPos.y = snappedY;
+        } else if (hits.length === 0 || hits[0].object === world.terrainMesh) {
+          ghostPos.y = Math.max(getTerrainY(ghostPos.x, ghostPos.z), world.waterLevel + 0.4);
+        }
+      }
       ghostMesh.position.copy(ghostPos);
+      ghostMesh.rotation.y = buildYaw;
       aimedResource = null;
       centerPrompt.classList.add('hidden');
       crosshair.classList.add('targeting');
@@ -1072,6 +1118,13 @@ function animate() {
       saveTimer = 0;
       saveGame();
     }
+
+    // コンパス・現在バイオーム・座標更新
+    const dirs = ['N', 'NW', 'W', 'SW', 'S', 'SE', 'E', 'NE'];
+    const normYaw = ((player.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    compassDir.textContent = dirs[Math.round(normYaw / (Math.PI / 4)) % 8];
+    compassBiome.textContent = getBiomeName(player.pos.x, player.pos.z);
+    compassCoords.textContent = `X:${Math.round(player.pos.x)} Y:${Math.round(player.pos.y)} Z:${Math.round(player.pos.z)}`;
 
     updateHud();
   }

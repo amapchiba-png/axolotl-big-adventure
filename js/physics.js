@@ -5,14 +5,35 @@ export class PhysicsWorld {
   constructor(getTerrainY) {
     this.getTerrainY = getTerrainY;
     this.gravity = 19.6; // リアルかつゲームとして心地よい重力加速度
-    this.staticColliders = []; // { x, y, z, radius, height } 円柱コライダー（岩・ポッド・建築物）
-    this.bodies = []; // 動的剛体 { mesh, pos, vel, angVel, radius, restitution, density, friction, onHitGround, userData }
+    this.staticColliders = []; // { x, y, z, radius, height } 円柱コライダー
+    this.staticBoxes = []; // { minX, maxX, minY, maxY, minZ, maxZ } 足場・居住モジュール用ボックス
+    this.staticRamps = []; // { x, y, z, width, height, length, yaw } 歩いて登れる階段スロープ
+    this.bodies = []; // 動的剛体
   }
 
   addStaticCylinder(x, baseY, z, radius, height) {
     const col = { x, y: baseY, z, radius, height };
     this.staticColliders.push(col);
     return col;
+  }
+
+  addStaticBox(x, baseY, z, sizeX, sizeY, sizeZ) {
+    const box = {
+      minX: x - sizeX * 0.5,
+      maxX: x + sizeX * 0.5,
+      minY: baseY,
+      maxY: baseY + sizeY,
+      minZ: z - sizeZ * 0.5,
+      maxZ: z + sizeZ * 0.5
+    };
+    this.staticBoxes.push(box);
+    return box;
+  }
+
+  addStaticRamp(x, baseY, z, width, height, length, yaw = 0) {
+    const ramp = { x, y: baseY, z, width, height, length, yaw };
+    this.staticRamps.push(ramp);
+    return ramp;
   }
 
   addDynamicBody(opts) {
@@ -52,9 +73,57 @@ export class PhysicsWorld {
     return new THREE.Vector3(hL - hR, 2 * e, hD - hU).normalize();
   }
 
-  // プレイヤーと静的コライダー（岩・ポッド・建築物）の衝突解決（屋根の上に乗れる！）
-  resolvePlayerCollisions(pos, vel, playerRadius = 0.65, playerHeight = 1.6) {
+  // プレイヤーと静的コライダー（円柱・足場ボックス・階段スロープ）の衝突解決
+  resolvePlayerCollisions(pos, vel, playerRadius = 0.6, playerHeight = 1.6) {
     let stoodOnCollider = false;
+
+    // 1. 階段スロープ（ジャンプなしで滑らかに登り降りできる！）
+    for (const r of this.staticRamps) {
+      const dx = pos.x - r.x;
+      const dz = pos.z - r.z;
+      const cos = Math.cos(-r.yaw);
+      const sin = Math.sin(-r.yaw);
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
+      if (Math.abs(lx) <= r.width * 0.55 && Math.abs(lz) <= r.length * 0.55) {
+        // lz: +length/2 (下端) → -length/2 (上端) へ線形上昇
+        const t = Math.max(0, Math.min(1, (r.length * 0.5 - lz) / r.length));
+        const rampY = r.y + t * r.height;
+        if (pos.y >= rampY - 0.85 && pos.y <= rampY + 0.65 && vel.y <= 1.2) {
+          pos.y = rampY;
+          if (vel.y < 0) vel.y = 0;
+          stoodOnCollider = true;
+        }
+      }
+    }
+
+    // 2. 足場＆居住モジュール（ボックス上面に乗れる＆側面押し戻し）
+    for (const b of this.staticBoxes) {
+      const inX = pos.x >= b.minX - playerRadius * 0.4 && pos.x <= b.maxX + playerRadius * 0.4;
+      const inZ = pos.z >= b.minZ - playerRadius * 0.4 && pos.z <= b.maxZ + playerRadius * 0.4;
+      if (!inX || !inZ) continue;
+
+      if (pos.y >= b.maxY - 0.65 && pos.y <= b.maxY + 0.4 && vel.y <= 0.6) {
+        pos.y = b.maxY;
+        if (vel.y < 0) vel.y = 0;
+        stoodOnCollider = true;
+      } else if (pos.y < b.maxY - 0.5 && pos.y + playerHeight > b.minY + 0.15) {
+        // 薄い足場デッキの下はくぐれるが、居住モジュール等の側面は押し戻す
+        if (b.maxY - b.minY > 0.9) {
+          const dLeft = Math.abs(pos.x - (b.minX - playerRadius));
+          const dRight = Math.abs(pos.x - (b.maxX + playerRadius));
+          const dBack = Math.abs(pos.z - (b.minZ - playerRadius));
+          const dFront = Math.abs(pos.z - (b.maxZ + playerRadius));
+          const m = Math.min(dLeft, dRight, dBack, dFront);
+          if (m === dLeft) pos.x = b.minX - playerRadius;
+          else if (m === dRight) pos.x = b.maxX + playerRadius;
+          else if (m === dBack) pos.z = b.minZ - playerRadius;
+          else pos.z = b.maxZ + playerRadius;
+        }
+      }
+    }
+
+    // 3. 円柱コライダー（岩・ポッド・その他設備）
     for (const c of this.staticColliders) {
       const dx = pos.x - c.x;
       const dz = pos.z - c.z;
@@ -63,13 +132,11 @@ export class PhysicsWorld {
       if (distSq >= minDist * minDist) continue;
 
       const topY = c.y + c.height;
-      // 屋根・上面に着地できるか判定
       if (pos.y >= topY - 0.55 && pos.y <= topY + 0.35 && vel.y <= 0.5) {
         pos.y = topY;
         vel.y = 0;
         stoodOnCollider = true;
       } else if (pos.y < topY - 0.35 && pos.y + playerHeight > c.y) {
-        // 側面から押し戻す
         const dist = Math.sqrt(distSq) || 0.001;
         const overlap = minDist - dist;
         pos.x += (dx / dist) * overlap;

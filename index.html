@@ -94,15 +94,22 @@
         </div>
       </div>
 
+      <!-- 上部中央：コンパス＆バイオーム座標 -->
+      <div class="compass-bar" id="compass-bar">
+        <span class="compass-dir" id="compass-dir">N</span>
+        <span class="compass-biome" id="compass-biome">中央：不時着盆地</span>
+        <span class="compass-coords" id="compass-coords">X:0 Y:4 Z:4</span>
+      </div>
+
       <!-- 一人称マウスロック案内 -->
       <div class="lock-hint" id="lock-hint">
-        🖱️ 画面クリックで一人称視点ロック（Escでカーソル表示 / Q・Eでも回転可）
+        🖱️ 画面クリックで一人称視点ロック（Escで解除 / R:回転 / T:スナップ）
       </div>
 
       <!-- 中央下：ターゲット案内・建築モード表示・トースト -->
       <div class="center-prompt hidden" id="center-prompt">[クリック / F] 採取する</div>
       <div class="build-mode-banner hidden" id="build-mode-banner">
-        🛠️ 建築モード: <strong id="build-selected-name">風力タービン</strong> — 左クリック/Fで建設 / 右クリック・Escで解除
+        🛠️ 建築: <strong id="build-selected-name">金属足場</strong> — クリック/F配置 | R回転 | Tスナップ | 右クリック解除
       </div>
       <div class="toast-stack" id="toast-stack"></div>
 
@@ -170,10 +177,11 @@
         <h2 class="modal-title">🎮 一人称プラネットクラフター 操作ガイド</h2>
         <div class="help-grid">
           <div><strong>画面クリック</strong></div><div>一人称マウス視点ロック（Escで解除）</div>
-          <div><strong>W / A / S / D</strong></div><div>歩く（陸） / 3D遊泳（水中）</div>
-          <div><strong>Space / Shift(C)</strong></div><div>ジャンプ（陸） / 浮上・潜行（水中）</div>
-          <div><strong>左クリック / F</strong></div><div>照準先の資源を採取 / 設備を建設</div>
-          <div><strong>1〜9 / 0 / - / =</strong></div><div>全12種類の設備を選択（右クリックで解除）</div>
+          <div><strong>W / A / S / D（Shift加速）</strong></div><div>歩く・走る（陸） / 3D遊泳（水中）</div>
+          <div><strong>Space（長押しでジェットパック）</strong></div><div>ジャンプ＆空中飛行（陸） / 浮上（水中）</div>
+          <div><strong>左クリック / F</strong></div><div>照準先の資源を採取 / 足場・設備を建設</div>
+          <div><strong>1〜9 / 0 / - / = / [ / ]</strong></div><div>全14設備を選択（足場・階段含む）</div>
+          <div><strong>R / T キー</strong></div><div>建築を90°回転 / グリッドスナップ切替</div>
           <div><strong>G / M キー</strong></div><div>氷塊を物理投擲 / 隕石落下イベント</div>
           <div><strong>🌐 ボタン</strong></div><div>オンライン協力プレイ（ルーム作成・参加）</div>
           <div><strong>🔄 ボタン</strong></div><div>ゲームを最新バージョンに更新</div>

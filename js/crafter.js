@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { SoundManager } from './sound.js';
+import { PhysicsWorld } from './physics.js';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
   getTerrainY,
   RESOURCE_DEFS,
   BUILDINGS,
-  createBuildingMesh
+  createBuildingMesh,
+  createRealisticResourceMesh,
+  buildRealisticEnvironment
 } from './planet-world.js';
 import { OnlineManager } from './online.js';
 
@@ -197,9 +200,24 @@ handGroup.visible = false;
 
 let toolRecoil = 0;
 
+// === 物理ベース環境反射マップ（現実の空と太陽を反射） ===
+buildRealisticEnvironment(renderer, scene);
+
 // === ゲームオブジェクト ===
 const sound = new SoundManager();
-const world = new PlanetWorld3D(scene);
+const physics = new PhysicsWorld(getTerrainY);
+const world = new PlanetWorld3D(scene, physics);
+
+// 蹴って転がせる＆水に浮く物理氷塊・小石を初期配置
+for (let i = 0; i < 14; i++) {
+  const a = (i / 14) * Math.PI * 2;
+  const r = 7 + Math.random() * 18;
+  const px = Math.cos(a) * r;
+  const pz = Math.sin(a) * r;
+  const py = getTerrainY(px, pz) + 1.5;
+  const type = i % 2 === 0 ? 'ice' : 'titanium';
+  world.spawnResource(type, new THREE.Vector3(px, py, pz), new THREE.Vector3(0, 0.5, 0));
+}
 
 // === ゲーム状態 ===
 let gameState = 'title'; // 'title' | 'playing' | 'modal'
@@ -456,6 +474,10 @@ function tryCollectAimed() {
   const rn = aimedResource;
   rn.collected = true;
   rn.mesh.visible = false;
+  if (rn.body) {
+    physics.removeDynamicBody(rn.body);
+    rn.body = null;
+  }
   rn.respawnTimer = 26 + Math.random() * 14;
   state.inv[rn.type] = (state.inv[rn.type] || 0) + 1;
   toolRecoil = 0.2;
@@ -463,6 +485,80 @@ function tryCollectAimed() {
   spawnSpark(rn.pos, RESOURCE_DEFS[rn.type].color, 8);
   showToast(`${RESOURCE_DEFS[rn.type].icon} ${RESOURCE_DEFS[rn.type].name} +1`, '#aef9ff');
   updateHud();
+}
+
+// [G] 物理投擲：氷塊や鉱石を放物線投擲（地面でバウンド・坂道を転がり・湖に浮く！）
+function throwPhysicsItem() {
+  if (gameState !== 'playing') return;
+  sound.init();
+  sound.playBubbleShot();
+  toolRecoil = 0.24;
+
+  const look = new THREE.Vector3();
+  camera.getWorldDirection(look);
+  const startPos = camera.position.clone().addScaledVector(look, 1.5);
+  const throwVel = look.multiplyScalar(17.5).add(new THREE.Vector3(0, 4.5, 0));
+
+  const type = state.inv.ice > 0 ? 'ice' : 'titanium';
+  const node = world.spawnResource(type, startPos, throwVel);
+  if (node && node.body) {
+    node.body.onSplash = (p) => {
+      sound.playPickup();
+      spawnSpark(p, 0x9ef7ff, 12);
+    };
+  }
+  showToast('❄️ 物理アイテムを投げた！（水に浮いて転がります）', '#9ef7ff');
+}
+
+// [M] リアル隕石落下イベント（放物線落下→着弾爆発→物理資源が飛び散る！）
+function triggerMeteorEvent() {
+  if (gameState !== 'playing') return;
+  sound.init();
+  sound.playNova();
+  showToast('☄️ 隕石接近！上空から資源隕石が落下中！', '#ffd166');
+
+  const ang = Math.random() * Math.PI * 2;
+  const dist = 14 + Math.random() * 22;
+  const tx = player.pos.x + Math.cos(ang) * dist;
+  const tz = player.pos.z + Math.sin(ang) * dist;
+  const startPos = new THREE.Vector3(tx - 24, 48, tz - 18);
+
+  const meteorMesh = new THREE.Mesh(
+    new THREE.DodecahedronGeometry(1.35, 1),
+    new THREE.MeshStandardMaterial({
+      color: 0x3b2a26,
+      emissive: 0xff5511,
+      emissiveIntensity: 1.2,
+      roughness: 0.7
+    })
+  );
+  meteorMesh.castShadow = true;
+  scene.add(meteorMesh);
+
+  const meteorBody = physics.addDynamicBody({
+    mesh: meteorMesh,
+    pos: startPos,
+    vel: new THREE.Vector3(11, -14, 8),
+    angVel: new THREE.Vector3(3.5, 2.8, -4.0),
+    radius: 1.35,
+    restitution: 0.2,
+    density: 2.8,
+    onHitGround: (hitPos) => {
+      sound.playChest();
+      spawnSpark(hitPos, 0xff7b3a, 24);
+      spawnSpark(hitPos, 0xffd166, 16);
+      scene.remove(meteorMesh);
+      physics.removeDynamicBody(meteorBody);
+
+      // 隕石が砕けて物理資源が周囲に飛び散る！
+      const loot = ['iridium', 'ice', 'titanium', 'cobalt', 'silicon'];
+      for (const t of loot) {
+        const vel = new THREE.Vector3((Math.random() - 0.5) * 11, 7 + Math.random() * 5, (Math.random() - 0.5) * 11);
+        world.spawnResource(t, hitPos.clone().add(new THREE.Vector3(0, 1.0, 0)), vel);
+      }
+      showToast('💥 隕石が着弾！希少な資源が飛び散った！', '#ffd166');
+    }
+  });
 }
 
 // === セーブ＆ロード ===
@@ -685,6 +781,8 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (gameState !== 'playing') return;
   if (e.code === 'Escape') selectBuild(null);
+  if (e.code === 'KeyG') throwPhysicsItem();
+  if (e.code === 'KeyM') triggerMeteorEvent();
   if (e.code === 'KeyF' || e.code === 'Enter') {
     if (selectedBuildId) tryPlaceSelectedBuilding();
     else tryCollectAimed();
@@ -849,20 +947,25 @@ function animate() {
 
     player.pos.addScaledVector(player.vel, dt);
 
-    // 境界＆地形コリジョン
+    // 物理演算ステップ（剛体の重力・バウンド・転がり・水中浮力・剛体同士衝突）
+    physics.step(dt, world.waterLevel, PLANET_RADIUS);
+    physics.interactPlayerWithBodies(player.pos, player.vel);
+
+    // 境界＆地形＋静的コライダー（岩・ポッド・建築物の屋根に乗れる！）
     const d2 = Math.hypot(player.pos.x, player.pos.z);
     if (d2 > PLANET_RADIUS - 4) {
       const f = (PLANET_RADIUS - 4) / d2;
       player.pos.x *= f;
       player.pos.z *= f;
     }
+    const stoodOnBuilding = physics.resolvePlayerCollisions(player.pos, player.vel);
     const groundY = getTerrainY(player.pos.x, player.pos.z);
     if (player.pos.y <= groundY) {
       player.pos.y = groundY;
       if (player.vel.y < 0) player.vel.y = 0;
       player.onGround = true;
     } else {
-      player.onGround = false;
+      player.onGround = stoodOnBuilding;
     }
 
     // 一人称カメラ更新

@@ -3,6 +3,49 @@ import { Axolotl3D } from './axolotl3d.js';
 
 export const PLANET_RADIUS = 120;
 
+// === 物理ベース環境反射マップ（金属・ガラス・氷・水面が現実の空と太陽を反射！） ===
+export function buildRealisticEnvironment(renderer, scene) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const skyGeo = new THREE.SphereGeometry(50, 24, 16);
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: {
+      topColor: { value: new THREE.Color(0x3a82c4) },
+      horizonColor: { value: new THREE.Color(0xd8eef8) },
+      groundColor: { value: new THREE.Color(0x524438) },
+      sunDir: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() }
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 horizonColor;
+      uniform vec3 groundColor;
+      uniform vec3 sunDir;
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        vec3 col = d.y >= 0.0
+          ? mix(horizonColor, topColor, pow(d.y, 0.55))
+          : mix(horizonColor, groundColor, pow(-d.y, 0.5));
+        float sunDot = max(dot(d, sunDir), 0.0);
+        col += vec3(1.0, 0.95, 0.85) * (pow(sunDot, 32.0) * 1.6 + pow(sunDot, 6.0) * 0.25);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  });
+  envScene.add(new THREE.Mesh(skyGeo, skyMat));
+  const rt = pmrem.fromScene(envScene, 0.04);
+  scene.environment = rt.texture;
+  pmrem.dispose();
+}
+
 // === プロシージャル高精細テクスチャ生成（リアルな岩肌・水面・ソーラー格子・金属パネル） ===
 function createTerrainTexture(baseHex, accentHex, speckHex) {
   const c = document.createElement('canvas');
@@ -180,7 +223,7 @@ export const BUILDINGS = [
 ];
 
 // === リアルな3D資源クラスター造形 ===
-function createRealisticResourceMesh(type) {
+export function createRealisticResourceMesh(type) {
   const g = new THREE.Group();
   const def = RESOURCE_DEFS[type];
 
@@ -441,8 +484,9 @@ export function createBuildingMesh(typeId, isGhost = false) {
 }
 
 export class PlanetWorld3D {
-  constructor(scene) {
+  constructor(scene, physics = null) {
     this.scene = scene;
+    this.physics = physics;
     this.time = 0;
     this.waterLevel = -6.5;
 
@@ -453,10 +497,11 @@ export class PlanetWorld3D {
     this.waterKelp = [];
     this.clouds = [];
     this.wildAxolotls = [];
+    this.lastGreenT = -1;
 
-    this.skyRed = new THREE.Color(0x824430);
+    this.skyRed = new THREE.Color(0x8a4832);
     this.skyWarm = new THREE.Color(0x4b80ad);
-    this.skyBlue = new THREE.Color(0x4eb3e8);
+    this.skyBlue = new THREE.Color(0x3a9ae0);
     this.underwaterCol = new THREE.Color(0x0a4d66);
 
     this.terrainRed = new THREE.Color(0xa65a3e);
@@ -472,13 +517,46 @@ export class PlanetWorld3D {
   }
 
   _buildSkyAndSun() {
-    // 遠くに輝く太陽ディスク
-    this.sunDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(7.5, 20, 16),
-      new THREE.MeshBasicMaterial({ color: 0xfff3c4 })
+    // 現実のような大気散乱GLSLスカイドーム（地平線ヘイズ＋太陽ハロー）
+    const sunDir = new THREE.Vector3(55, 85, 38).normalize();
+    this.skyUniforms = {
+      topColor: { value: new THREE.Color(0x52281c) },
+      horizonColor: { value: new THREE.Color(0xc97b58) },
+      sunDir: { value: sunDir }
+    };
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(230, 32, 20),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: this.skyUniforms,
+        vertexShader: `
+          varying vec3 vWorldDir;
+          void main() {
+            vWorldDir = normalize(position);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 topColor;
+          uniform vec3 horizonColor;
+          uniform vec3 sunDir;
+          varying vec3 vWorldDir;
+          void main() {
+            vec3 d = normalize(vWorldDir);
+            float h = clamp(d.y, 0.0, 1.0);
+            vec3 col = mix(horizonColor, topColor, pow(h, 0.55));
+            float sunAmt = max(dot(d, sunDir), 0.0);
+            // 太陽コア＆大気散乱ハロー
+            col += vec3(1.0, 0.94, 0.82) * pow(sunAmt, 240.0) * 2.2;
+            col += vec3(1.0, 0.86, 0.68) * pow(sunAmt, 14.0) * 0.35;
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      })
     );
-    this.sunDisc.position.set(85, 110, 55);
-    this.scene.add(this.sunDisc);
+    this.skyDome = skyDome;
+    this.scene.add(skyDome);
 
     // 流れる3D雲（大気が育つと現れる！）
     const cloudMat = new THREE.MeshStandardMaterial({
@@ -504,7 +582,7 @@ export class PlanetWorld3D {
 
   _buildTerrain() {
     const size = PLANET_RADIUS * 2.4;
-    const geo = new THREE.PlaneGeometry(size, size, 120, 120);
+    const geo = new THREE.PlaneGeometry(size, size, 128, 128);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -512,21 +590,36 @@ export class PlanetWorld3D {
     }
     geo.computeVertexNormals();
 
-    const terrainTex = createTerrainTexture('#c2a594', '#8a6b58', '#d9c6b8');
+    // 標高・傾斜角で塗り分けるマルチバイオーム頂点カラー
+    const colors = new Float32Array(pos.count * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    this.terrainGeo = geo;
+    this._updateTerrainBiomeColors(0);
+
+    const terrainTex = createTerrainTexture('#d8cec4', '#9e8c7e', '#ece4dc');
+    const bumpTex = createTerrainTexture('#808080', '#484848', '#b8b8b8');
     this.terrainMat = new THREE.MeshStandardMaterial({
       map: terrainTex,
-      color: this.terrainRed.clone(),
-      roughness: 0.92,
+      bumpMap: bumpTex,
+      bumpScale: 0.35,
+      vertexColors: true,
+      roughness: 0.9,
       metalness: 0.04
     });
     this.terrainMesh = new THREE.Mesh(geo, this.terrainMat);
     this.terrainMesh.receiveShadow = true;
     this.scene.add(this.terrainMesh);
 
-    // リアルな地層岩
+    // リアルな地層岩（物理コライダー付き！）
     const rockGeo = new THREE.DodecahedronGeometry(1, 2);
     const rockTex = createTerrainTexture('#8e7b70', '#5c4d44', '#b0a096');
-    this.rockMat = new THREE.MeshStandardMaterial({ map: rockTex, color: 0x7c4a38, roughness: 0.9 });
+    this.rockMat = new THREE.MeshStandardMaterial({
+      map: rockTex,
+      bumpMap: bumpTex,
+      bumpScale: 0.25,
+      color: 0x7c4a38,
+      roughness: 0.88
+    });
     for (let i = 0; i < 68; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = 14 + Math.random() * (PLANET_RADIUS - 18);
@@ -541,7 +634,42 @@ export class PlanetWorld3D {
       rock.castShadow = true;
       rock.receiveShadow = true;
       this.scene.add(rock);
+      if (this.physics) {
+        this.physics.addStaticCylinder(x, y - 0.5, z, s * 0.95, s * 0.95);
+      }
     }
+  }
+
+  _updateTerrainBiomeColors(greenT) {
+    const pos = this.terrainGeo.attributes.position;
+    const norm = this.terrainGeo.attributes.normal;
+    const colAttr = this.terrainGeo.attributes.color;
+
+    const cSand = new THREE.Color(0x8e6b54).lerp(new THREE.Color(0x8a8268), greenT);
+    const cSoil = new THREE.Color(0xa6583c).lerp(new THREE.Color(0x3f7a47), greenT);
+    const cRock = new THREE.Color(0x6b4132).lerp(new THREE.Color(0x5b6366), greenT);
+    const cPeak = new THREE.Color(0x8c5642).lerp(new THREE.Color(0x7c8488), greenT);
+    const tmp = new THREE.Color();
+
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const ny = norm.getY(i); // 1に近いほど平坦、小さいほど急斜面
+      const slope = 1 - Math.max(0, Math.min(1, ny));
+
+      if (y < 0.8) {
+        tmp.copy(cSand);
+      } else if (y > 6.8) {
+        tmp.copy(cPeak);
+      } else {
+        tmp.copy(cSoil);
+      }
+      // 急斜面はゴツゴツした露岩色へブレンド
+      if (slope > 0.14) {
+        tmp.lerp(cRock, Math.min(1, (slope - 0.14) * 3.5));
+      }
+      colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
+    }
+    colAttr.needsUpdate = true;
   }
 
   _buildWaterPlane() {
@@ -601,6 +729,9 @@ export class PlanetWorld3D {
 
     this.scene.add(g);
     this.podPos.set(0, y + 1.5, -4.5);
+    if (this.physics) {
+      this.physics.addStaticCylinder(0, y, -4.5, 2.8, 3.6);
+    }
   }
 
   _buildGrowingNature() {
@@ -670,13 +801,14 @@ export class PlanetWorld3D {
     }
   }
 
-  spawnResource(type, nearPos = null) {
-    let x, z;
+  spawnResource(type, nearPos = null, popVel = null) {
+    let x, z, y;
     if (nearPos) {
       const a = Math.random() * Math.PI * 2;
-      const r = 2.5 + Math.random() * 4.5;
+      const r = popVel ? 0.5 : 2.5 + Math.random() * 4.5;
       x = nearPos.x + Math.cos(a) * r;
       z = nearPos.z + Math.sin(a) * r;
+      y = popVel ? nearPos.y : getTerrainY(x, z);
     } else {
       const minR = type === 'iridium' ? 40 : type === 'seed' ? 18 : 9;
       const maxR = PLANET_RADIUS - 14;
@@ -684,21 +816,40 @@ export class PlanetWorld3D {
       const r = minR + Math.random() * (maxR - minR);
       x = Math.cos(a) * r;
       z = Math.sin(a) * r;
+      y = getTerrainY(x, z);
     }
-    const y = getTerrainY(x, z);
     const mesh = createRealisticResourceMesh(type);
     mesh.position.set(x, y, z);
     this.scene.add(mesh);
 
-    this.resourceNodes.push({
+    let body = null;
+    if (this.physics && popVel) {
+      // 物理挙動する動的資源！（氷と胞子は水に浮き、金属は沈む）
+      const density = type === 'ice' || type === 'seed' ? 0.82 : 1.9;
+      body = this.physics.addDynamicBody({
+        mesh,
+        pos: new THREE.Vector3(x, y + 0.55, z),
+        vel: popVel,
+        angVel: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6),
+        radius: 0.52,
+        restitution: 0.45,
+        density,
+        userData: { resourceType: type }
+      });
+    }
+
+    const node = {
       type,
       mesh,
-      pos: new THREE.Vector3(x, y + 0.45, z),
+      body,
+      pos: body ? body.pos : new THREE.Vector3(x, y + 0.45, z),
       baseY: y,
       phase: Math.random() * 6,
       collected: false,
       respawnTimer: 0
-    });
+    };
+    this.resourceNodes.push(node);
+    return node;
   }
 
   addPlacedBuilding(typeId, x, y, z) {
@@ -708,7 +859,13 @@ export class PlanetWorld3D {
     mesh.position.set(x, y, z);
     this.scene.add(mesh);
 
-    const rec = { typeId, def, mesh, pos: new THREE.Vector3(x, y, z), mineTimer: 16 };
+    if (this.physics) {
+      const colRadius = typeId === 'biodome' || typeId === 'rocket' ? 3.2 : typeId === 'habitat' ? 2.5 : 1.25;
+      const colHeight = typeId === 'habitat' ? 3.3 : typeId === 'biodome' ? 3.6 : 2.8;
+      this.physics.addStaticCylinder(x, y, z, colRadius, colHeight);
+    }
+
+    const rec = { typeId, def, mesh, pos: new THREE.Vector3(x, y, z), mineTimer: 14 };
     this.placedBuildings.push(rec);
 
     if (def.spawnsFriend) {
@@ -740,18 +897,23 @@ export class PlanetWorld3D {
     this.waterNormalTex.offset.x += dt * 0.04;
     this.waterNormalTex.offset.y += dt * 0.025;
 
-    // 空・雲・フォグ
+    // 空・スカイドーム・雲・フォグ
     if (isPlayerUnderwater) {
+      this.skyDome.visible = false;
       this.scene.background.copy(this.underwaterCol);
       this.scene.fog.color.copy(this.underwaterCol);
       this.scene.fog.density = 0.028;
     } else {
+      this.skyDome.visible = true;
       const sky = new THREE.Color();
       if (p < 0.35) sky.copy(this.skyRed).lerp(this.skyWarm, p / 0.35);
       else sky.copy(this.skyWarm).lerp(this.skyBlue, (p - 0.35) / 0.65);
       this.scene.background.copy(sky);
       this.scene.fog.color.copy(sky);
-      this.scene.fog.density = 0.0105 - p * 0.0045;
+      this.scene.fog.density = 0.0085 - p * 0.0038;
+
+      this.skyUniforms.topColor.value.copy(sky).multiplyScalar(0.65);
+      this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color(0xfff1e0), 0.35);
     }
 
     this.cloudMat.opacity = Math.max(0, Math.min(0.75, (p - 0.12) * 1.4));
@@ -760,9 +922,12 @@ export class PlanetWorld3D {
       if (c.group.position.x > 110) c.group.position.x = -110;
     }
 
-    // 大地の緑化
+    // 大地のリアルなマルチバイオーム緑化（変化があった時だけ頂点カラー再計算）
     const greenT = Math.max(0, Math.min(1, (p - 0.36) / 0.56));
-    this.terrainMat.color.copy(this.terrainRed).lerp(this.terrainGreen, greenT);
+    if (Math.abs(greenT - this.lastGreenT) > 0.015) {
+      this.lastGreenT = greenT;
+      this._updateTerrainBiomeColors(greenT);
+    }
     this.rockMat.color.setRGB(0.48 - greenT * 0.15, 0.29 + greenT * 0.14, 0.22 + greenT * 0.14);
 
     // 恵みの雨
@@ -817,9 +982,10 @@ export class PlanetWorld3D {
       if (b.def.minesResource && this.resourceNodes.length < 220) {
         b.mineTimer -= dt;
         if (b.mineTimer <= 0) {
-          b.mineTimer = 18;
+          b.mineTimer = 15;
           const pool = ['titanium', 'silicon', 'cobalt', 'ice', 'iridium'];
-          this.spawnResource(pool[Math.floor(Math.random() * pool.length)], b.pos);
+          const popVel = new THREE.Vector3((Math.random() - 0.5) * 7, 7.5 + Math.random() * 3, (Math.random() - 0.5) * 7);
+          this.spawnResource(pool[Math.floor(Math.random() * pool.length)], new THREE.Vector3(b.pos.x, b.pos.y + 2.2, b.pos.z), popVel);
         }
       }
     }

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=471';
-import { PhysicsWorld } from './physics.js?v=471';
+import { SoundManager } from './sound.js?v=500';
+import { PhysicsWorld } from './physics.js?v=500';
 import {
   GAME_VERSION,
+  WORLD_CATEGORIES,
   WORLD_PRESETS,
   RESOURCE_DEFS,
   ORE_KEYS,
@@ -19,7 +20,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=471';
+} from './game-data.js?v=500';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -30,8 +31,8 @@ import {
   getWorldType,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=471';
-import { OnlineManager } from './online.js?v=471';
+} from './planet-world.js?v=500';
+import { OnlineManager } from './online.js?v=500';
 
 const LEGACY_SAVE_KEY = 'axolotl_planet_crafter_v3';
 const SAVE_INDEX_KEY = 'axolotl_planet_worlds_v1';
@@ -77,12 +78,15 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — ワールド選択＆空中建築・すっきりHUD`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 全50世界×全150バイオーム・超広大2.4km惑星`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnPlayMenu = document.getElementById('btn-play-menu');
 const btnGotoCreate = document.getElementById('btn-goto-create');
 const btnBackTitle = document.getElementById('btn-back-title');
 const createWorldNameInput = document.getElementById('create-world-name');
+const worldSearchInput = document.getElementById('world-search-input');
+const worldCatBar = document.getElementById('world-cat-bar');
+const worldCountLabel = document.getElementById('world-count-label');
 const worldPresetGrid = document.getElementById('world-preset-grid');
 const btnBackSelect = document.getElementById('btn-back-select');
 const btnConfirmCreatePlay = document.getElementById('btn-confirm-create-play');
@@ -200,7 +204,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7c412d);
 scene.fog = new THREE.FogExp2(0x7c412d, 0.011);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 680);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.12, 1850);
 scene.add(camera);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -1554,19 +1558,51 @@ function loadGame() {
 }
 
 let selectedNewWorldType = 'prime';
+let selectedWorldCategory = 'all';
+
+function renderWorldCategoryBar() {
+  if (!worldCatBar) return;
+  worldCatBar.innerHTML = '';
+  for (const cat of WORLD_CATEGORIES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `world-cat-btn${selectedWorldCategory === cat.id ? ' active' : ''}`;
+    btn.textContent = cat.label;
+    btn.addEventListener('click', () => {
+      selectedWorldCategory = cat.id;
+      renderWorldCategoryBar();
+      renderWorldPresetGrid();
+    });
+    worldCatBar.appendChild(btn);
+  }
+}
 
 function renderWorldPresetGrid() {
   if (!worldPresetGrid) return;
+  const q = (worldSearchInput?.value || '').trim().toLowerCase();
+  const filtered = WORLD_PRESETS.filter((wp) => {
+    if (selectedWorldCategory !== 'all' && wp.category !== selectedWorldCategory) return false;
+    if (!q) return true;
+    if (wp.name.toLowerCase().includes(q) || wp.desc.toLowerCase().includes(q)) return true;
+    return wp.regions.some((r) => r.biome.name.toLowerCase().includes(q));
+  });
+
+  if (worldCountLabel) worldCountLabel.textContent = `${filtered.length} / ${WORLD_PRESETS.length} 世界`;
   worldPresetGrid.innerHTML = '';
-  for (const wp of WORLD_PRESETS) {
+  for (const wp of filtered) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `bp-item${selectedNewWorldType === wp.id ? ' selected' : ''}`;
+    const previewTags = wp.regions
+      .slice(0, 4)
+      .map((r) => `<span class="world-biome-tag">${r.biome.icon} ${r.biome.name}</span>`)
+      .join('') + `<span class="world-biome-tag">+他${wp.regions.length - 4}種</span>`;
     btn.innerHTML = `
       <div class="bp-item-top">
-        <span class="bp-item-title">${wp.icon} ${wp.name}</span>
+        <span class="bp-item-title">${wp.icon} #${wp.index + 1} ${wp.name}</span>
       </div>
       <div class="bp-item-desc">${wp.desc}</div>
+      <div class="world-biome-tags">${previewTags}</div>
     `;
     btn.addEventListener('click', () => {
       selectedNewWorldType = wp.id;
@@ -1574,6 +1610,12 @@ function renderWorldPresetGrid() {
     });
     worldPresetGrid.appendChild(btn);
   }
+  if (filtered.length === 0) {
+    worldPresetGrid.innerHTML = '<div style="color:#a8d4de;font-size:13px;padding:12px;">条件に一致する世界が見つかりませんでした</div>';
+  }
+}
+if (worldSearchInput) {
+  worldSearchInput.addEventListener('input', renderWorldPresetGrid);
 }
 
 function playWorldSlot(id, skipLock = false) {
@@ -1762,7 +1804,7 @@ function drawGpsRadar() {
   const h = gpsCanvas.height;
   const cx = w / 2;
   const cy = h / 2;
-  const scale = 0.36; // 180m 半径をレーダーに投影
+  const scale = 0.14; // 超広大ワールド向け 460m 半径をレーダーに投影
 
   gpsCtx.clearRect(0, 0, w, h);
   gpsCtx.strokeStyle = 'rgba(56, 189, 248, 0.2)';
@@ -1852,6 +1894,9 @@ btnBackTitle.addEventListener('click', () => {
 btnGotoCreate.addEventListener('click', () => {
   try { sound.init(); sound.playPickup(); } catch {}
   createWorldNameInput.value = `惑星プライム #${saveWorlds.length + 1}`;
+  if (worldSearchInput) worldSearchInput.value = '';
+  selectedWorldCategory = 'all';
+  renderWorldCategoryBar();
   renderWorldPresetGrid();
   worldSelectScreen.classList.add('hidden');
   worldCreateScreen.classList.remove('hidden');
@@ -2317,10 +2362,10 @@ function animate() {
       player.vel.lerp(targetVel, Math.min(1, dt * 6.5));
       player.onGround = false;
     } else if (player.isFlying) {
-      // マイクラ・クリエイティブ式飛行（Space上昇 / Shift下降 / 接地で着陸）
+      // マイクラ・クリエイティブ式飛行（超広大2.4km惑星を快適探索できる高速飛行！）
       player.isJetpacking = true;
       player.isCrouching = false;
-      const flySpd = (sprint ? 24.0 : 15.0) * bootMult * Math.max(0.95, jetMult);
+      const flySpd = (sprint ? 36.0 : 21.0) * bootMult * Math.max(0.95, jetMult);
       const up = (spaceHeld ? 1 : 0) - (shiftHeld ? 1 : 0);
       player.vel.x += (moveDir.x * flySpd - player.vel.x) * Math.min(1, dt * 9);
       player.vel.z += (moveDir.z * flySpd - player.vel.z) * Math.min(1, dt * 9);

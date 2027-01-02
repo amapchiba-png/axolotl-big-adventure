@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="crafter.css?v=471" />
+  <link rel="stylesheet" href="crafter.css?v=500" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script type="importmap">
     {
@@ -29,7 +29,7 @@
 
     <!-- 右上ミニマルコントロール（プレイ画面のアイコンを極限までスッキリ！） -->
     <div class="top-controls">
-      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.7.1</span>
+      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v5.0.0</span>
       <button id="btn-refresh" class="icon-btn" title="ゲームを最新に更新">🔄</button>
       <button id="btn-menu" class="icon-btn hidden" title="メニュー・退出・オンライン・セーブ">☰</button>
     </div>
@@ -407,7 +407,7 @@
             <button id="btn-title-refresh" class="secondary-btn" type="button">🔄 最新版に更新</button>
             <a href="rpg.html" class="secondary-link">⚔️ RPGモード</a>
           </div>
-          <div class="title-version" id="title-version">BUILD v4.7.1 — ワールド選択＆空中建築・すっきりHUD</div>
+          <div class="title-version" id="title-version">BUILD v5.0.0 — 全50世界×全150バイオーム・超広大2.4km惑星</div>
         </div>
       </div>
     </main>
@@ -431,13 +431,15 @@
     <section id="world-create-screen" class="overlay hidden">
       <div class="glass-card blueprint-card">
         <div class="bp-header">
-          <h2 class="modal-title">🪐 新しい世界を作成</h2>
+          <h2 class="modal-title">🪐 新しい世界を作成（全50世界 × 全150バイオーム）</h2>
+          <span class="bag-cap" id="world-count-label">50 / 50 世界</span>
         </div>
         <div class="save-create-row">
           <input id="create-world-name" type="text" maxlength="20" placeholder="ワールド名（例: 新天地プライム）" />
+          <input id="world-search-input" type="text" maxlength="24" placeholder="🔍 世界名・バイオーム名で検索..." />
         </div>
-        <div class="section-label" style="text-align:left;">やりたい世界（惑星タイプ）を選ぶ</div>
-        <div class="bp-grid" id="world-preset-grid"></div>
+        <div class="world-cat-bar" id="world-cat-bar"></div>
+        <div class="bp-grid world-preset-scroll" id="world-preset-grid"></div>
         <div class="bp-footer">
           <button class="secondary-btn bp-close-btn" id="btn-back-select" type="button">← セーブ一覧へ戻る</button>
           <button class="primary-btn bp-close-btn" id="btn-confirm-create-play" type="button">🚀 この世界でプレイ</button>
@@ -459,7 +461,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/crafter.js?v=471"></script>
+  <script type="module" src="js/crafter.js?v=500"></script>
   <script src="js/melosync-tracker.js" data-melosync-game-id="axolotl-big-adventure" data-melosync-game-name="Axolotl Big Adventure" defer></script>
 </body>
 </html>

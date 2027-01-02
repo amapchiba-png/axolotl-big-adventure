@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=471';
-import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=471';
+import { Axolotl3D } from './axolotl3d.js?v=500';
+import { RESOURCE_DEFS, BUILDINGS, getWorldConfig, getBiomeAtWorld } from './game-data.js?v=500';
 
 export { RESOURCE_DEFS, BUILDINGS };
 
-export const PLANET_RADIUS = 420;
+export const PLANET_RADIUS = 1200; // 超広大2.4km四方の惑星ワールド！
 export const GRID_SIZE = 4.0;
 export const MIN_WATER_LEVEL = -6.8;
 export const MAX_WATER_LEVEL = -2.4; // 水位の上限を Y = -2.4m に低め固定（岸辺・低地・拠点が広く安全に使える！）
@@ -18,24 +18,7 @@ export function getWorldType() {
 }
 
 export function getBiomeName(x, z) {
-  const dist = Math.hypot(x, z);
-  if (dist < 68) return '中央：着陸地点（中央盆地＆大湖）';
-  if (dist > 305) return '外周：大赤色山脈';
-  if (Math.hypot(x - 5, z + 112) < 44) return '北：硫黄の毒霧地帯（Sulfur Fields）';
-  if (Math.hypot(x - 215, z + 195) < 58) return '北東奥：灼熱の火山カルデラ';
-  if (Math.hypot(x - 92, z + 85) < 42) return '北東：イリジウム大洞窟';
-  if (Math.hypot(x - 245, z + 5) < 54) return '東奥：巨大隕石クレーター';
-  if (Math.hypot(x - 140, z + 5) < 38) return '東：高台メサ（放棄された前哨基地）';
-  if (Math.hypot(x - 210, z - 190) < 60) return '南東奥：発光キノコ渓谷（Mushroom River）';
-  if (Math.hypot(x - 15, z - 145) < 42) return '南：古代の異星遺跡（ワーデン神殿）';
-  if (Math.hypot(x - 0, z - 248) < 54) return '南奥：紫水晶の結晶渓谷（Amethyst Canyon）';
-  if (Math.hypot(x + 110, z - 10) < 46) return '西：アルミニウムの丘（Aluminum Hills）';
-  if (Math.hypot(x + 215, z - 5) < 56) return '西奥：重力異常・浮遊岩渓谷';
-  if (Math.hypot(x + 115, z + 105) < 48) return '北西：ウラン・クレーター';
-  if (x >= 0 && z < 0) return '北東：赤色イリジウム渓谷';
-  if (x < 0 && z < 0) return '北西：氷の氷河谷（Glacier Valley）';
-  if (x >= 0 && z >= 0) return '南東：黄金砂丘＆巨大墜落船';
-  return '南西：大アーチ＆砂の滝';
+  return getBiomeAtWorld(currentWorldType, x, z).name;
 }
 
 // === 物理ベース環境反射マップ（金属・ガラス・氷・水面が現実の空と太陽を反射！） ===
@@ -197,81 +180,76 @@ const SOLAR_TEX = createSolarTexture();
 const METAL_TEX = createMetalPanelTexture();
 const GRATING_TEX = createGratingTexture();
 
-// 半径420mの超広大・多彩な地質地形（中央湖盆地＋火山カルデラ・巨大隕石クレーター・メサ台地・キノコ渓谷・紫水晶峡谷・硫黄盆地・浮遊岩裂谷・砂丘・外周大山脈！）
+// 半径1200mの超広大・50世界×150バイオーム動的地形生成！
 export function getTerrainY(x, z) {
+  const cfg = getWorldConfig(currentWorldType);
   const dist = Math.hypot(x, z);
-  // 中央の高台（着陸ポッドの島）＆広大な湖クレーター盆地
-  const centerIsland = Math.exp(-(dist * dist) / 320) * 5.6;
-  const basinRing = Math.exp(-Math.pow((dist - 50) / 26, 2)) * -6.2;
+  const sPhase = (cfg.seed % 97) * 0.13;
 
-  // 基本の自然な起伏（中央付近は穏やかに）
-  const farBlend = Math.min(1, Math.max(0, (dist - 24) / 55));
+  // 中央の高台（着陸ポッドの島）＆広大な湖クレーター盆地（全ワールドで安全に着陸＆建築可能）
+  const centerIsland = Math.exp(-(dist * dist) / 360) * 5.6;
+  const basinRing = Math.exp(-Math.pow((dist - 54) / 28, 2)) * -6.2;
+
+  // ワールド固有シードによる自然な広域起伏（中央付近は穏やかに）
+  const farBlend = Math.min(1, Math.max(0, (dist - 24) / 65));
   const baseWaves =
-    (Math.sin(x * 0.022) * Math.cos(z * 0.022) * 6.8 +
-      Math.sin(x * 0.052 + z * 0.044) * 2.6 +
-      Math.cos(x * 0.12 - z * 0.1) * 0.9) * farBlend;
+    (Math.sin(x * 0.014 + sPhase) * Math.cos(z * 0.014 - sPhase) * 8.2 +
+      Math.sin(x * 0.036 + z * 0.031 + sPhase) * 3.4 +
+      Math.cos(x * 0.095 - z * 0.085) * 1.1) * farBlend;
 
-  // 1. 北東奥：灼熱の火山カルデラ（外輪山 +23m、中央カルデラ火口へ落ち込む！）
-  const dVolc = Math.hypot(x - 215, z + 195);
-  const volcCone = Math.exp(-(dVolc * dVolc) / 2100) * 26.0 - Math.exp(-(dVolc * dVolc) / 420) * 19.0;
+  // 各ワールドに割り当てられた10個の固有バイオーム地形を動的に彫刻！
+  let biomeOffset = 0;
+  for (let i = 0; i < cfg.regions.length; i++) {
+    const r = cfg.regions[i];
+    const dx = x - r.x;
+    const dz = z - r.z;
+    const d2 = dx * dx + dz * dz;
+    const rad2 = r.radius * r.radius;
+    if (d2 > rad2 * 2.2) continue;
 
-  // 2. 東奥：巨大隕石クレーター（クレーター外縁 +15m、中央大穴 -11m！）
-  const dCrat = Math.hypot(x - 245, z + 5);
-  const craterRim = Math.exp(-Math.pow((dCrat - 34) / 11, 2)) * 15.0;
-  const craterPit = Math.exp(-(dCrat * dCrat) / 620) * -12.5;
+    const d = Math.sqrt(d2);
+    const style = r.biome.terrainStyle;
+    if (style === 'volcano') {
+      biomeOffset += Math.exp(-d2 / (rad2 * 0.55)) * 28.0 - Math.exp(-d2 / (rad2 * 0.1)) * 21.0;
+    } else if (style === 'crater') {
+      biomeOffset += Math.exp(-Math.pow((d - r.radius * 0.52) / (r.radius * 0.18), 2)) * 16.5;
+      biomeOffset += Math.exp(-d2 / (rad2 * 0.18)) * -13.0;
+    } else if (style === 'mesa') {
+      biomeOffset += (1 / (1 + Math.exp((d - r.radius * 0.58) * 0.14))) * 12.0;
+    } else if (style === 'gorge') {
+      biomeOffset += Math.exp(-d2 / (rad2 * 0.42)) * -11.5;
+    } else if (style === 'dunes') {
+      biomeOffset += Math.exp(-d2 / (rad2 * 0.72)) * (Math.sin(x * 0.11 + z * 0.07) * 3.6 + 2.2);
+    } else if (style === 'glacier') {
+      const gWave = Math.exp(-d2 / (rad2 * 0.65));
+      biomeOffset += gWave * (7.5 + Math.cos(x * 0.05) * Math.cos(z * 0.05) * 4.0);
+    } else if (style === 'spire') {
+      biomeOffset += Math.exp(-d2 / (rad2 * 0.52)) * (6.0 + Math.abs(Math.sin(x * 0.065) * Math.cos(z * 0.065)) * 11.0);
+    } else if (style === 'basin') {
+      biomeOffset += Math.exp(-d2 / (rad2 * 0.5)) * -7.8;
+    } else if (style === 'ridge') {
+      biomeOffset += Math.exp(-d2 / (rad2 * 0.6)) * (11.5 * Math.abs(Math.sin((dx + dz) * 0.032)) + 3.0);
+    }
+  }
 
-  // 3. 東：平らな段丘メサ台地（放棄された前哨基地の高台 +9m）
-  const dMesa = Math.hypot(x - 140, z + 5);
-  const mesa = (1 / (1 + Math.exp((dMesa - 26) * 0.28))) * 9.5;
+  // 外周の壮大な惑星大山脈（半径1020m以降）
+  const outerMountains = Math.max(0, (dist - 1020) * 0.36);
 
-  // 4. 北：硫黄の毒霧盆地（平坦で低い硫黄池 -3.5m）
-  const dSulf = Math.hypot(x - 5, z + 112);
-  const sulfurBasin = Math.exp(-(dSulf * dSulf) / 1150) * -5.2;
+  let h = -0.6 + centerIsland + basinRing + baseWaves + biomeOffset + outerMountains;
 
-  // 5. 南東奥：キノコの川・深い渓谷（-8.5m）
-  const dMush = Math.hypot(x - 210, z - 190);
-  const mushGorge = Math.exp(-(dMush * dMush) / 1800) * -9.0;
-
-  // 6. 南奥：紫水晶の結晶渓谷（-7.5m）
-  const dAme = Math.hypot(x - 0, z - 248);
-  const ameCanyon = Math.exp(-(dAme * dAme) / 1450) * -8.2;
-
-  // 7. 西奥：重力異常・浮遊岩の下の深い裂谷（-9.5m）
-  const dGrav = Math.hypot(x + 215, z - 5);
-  const gravChasm = Math.exp(-(dGrav * dGrav) / 1600) * -10.0;
-
-  // 8. 南東：黄金砂丘の波紋リップル
-  const dDune = Math.hypot(x - 100, z - 90);
-  const dunes = Math.exp(-(dDune * dDune) / 2800) * Math.sin(x * 0.14 + z * 0.08) * 2.8;
-
-  // 外周の壮大な山脈（半径295m以降）
-  const outerMountains = Math.max(0, (dist - 295) * 0.3);
-
-  let h =
-    -0.6 +
-    centerIsland +
-    basinRing +
-    baseWaves +
-    volcCone +
-    craterRim +
-    craterPit +
-    mesa +
-    sulfurBasin +
-    mushGorge +
-    ameCanyon +
-    gravChasm +
-    dunes +
-    outerMountains;
-
-  // ワールドプリセットごとの地形特性（中央着陸島 r<22 は安全に維持）
-  const presetBlend = Math.min(1, Math.max(0, (dist - 22) / 35));
-  if (currentWorldType === 'archipelago') {
-    h -= 3.2 * presetBlend;
-    h += Math.sin(x * 0.045) * Math.sin(z * 0.045) * 6.5 * presetBlend;
-  } else if (currentWorldType === 'canyon') {
-    h += Math.abs(Math.sin(x * 0.032 + z * 0.02)) * 9.5 * presetBlend - 2.0 * presetBlend;
-  } else if (currentWorldType === 'glacier') {
-    h += Math.cos(x * 0.028) * Math.cos(z * 0.028) * 5.0 * presetBlend;
+  // 惑星カテゴリーごとの広域マクロ地形アレンジ（中央着陸島 r<24 は安全に維持）
+  const presetBlend = Math.min(1, Math.max(0, (dist - 24) / 48));
+  if (cfg.category === 'ocean') {
+    h -= 3.6 * presetBlend;
+    h += Math.sin(x * 0.026 + sPhase) * Math.sin(z * 0.026) * 7.8 * presetBlend;
+  } else if (cfg.category === 'volcanic') {
+    h += Math.abs(Math.sin(x * 0.024 + z * 0.018 + sPhase)) * 9.5 * presetBlend - 1.8 * presetBlend;
+  } else if (cfg.category === 'ice') {
+    h += Math.cos(x * 0.022 + sPhase) * Math.cos(z * 0.022) * 6.2 * presetBlend;
+  } else if (cfg.category === 'desert') {
+    h += Math.sin(x * 0.042 + z * 0.018) * 3.8 * presetBlend + 1.4 * presetBlend;
+  } else if (cfg.category === 'exotic') {
+    h += Math.sin(x * 0.032 - z * 0.028 + sPhase) * 6.8 * presetBlend;
   }
   return h;
 }
@@ -941,10 +919,14 @@ export class PlanetWorld3D {
     this.supplyCrates = [];
     this.launchedRockets = [];
     this.lastGreenT = -1;
+    this.worldCfg = getWorldConfig(currentWorldType);
+    this.wardenOrbs = [];
+    this.floatingIslands = [];
+    this.sandfalls = [];
 
-    this.skyRed = new THREE.Color(0xb85b34);
-    this.skyWarm = new THREE.Color(0x5388b8);
-    this.skyBlue = new THREE.Color(0x3298e6);
+    this.skyRed = new THREE.Color(this.worldCfg.skyStart);
+    this.skyBlue = new THREE.Color(this.worldCfg.skyEnd);
+    this.skyWarm = this.skyRed.clone().lerp(this.skyBlue, 0.5);
     this.underwaterCol = new THREE.Color(0x0a4d66);
 
     this.terrainRed = new THREE.Color(0xb55936);
@@ -971,7 +953,7 @@ export class PlanetWorld3D {
       sunDir: { value: sunDir }
     };
     const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(620, 32, 20),
+      new THREE.SphereGeometry(1650, 32, 20),
       new THREE.ShaderMaterial({
         side: THREE.BackSide,
         depthWrite: false,
@@ -1007,13 +989,13 @@ export class PlanetWorld3D {
     // 原作名物：空に浮かぶ巨大な環付きガス惑星＆衛星ムーン＆星空！
     const planetGroup = new THREE.Group();
     const gasGiant = new THREE.Mesh(
-      new THREE.SphereGeometry(48, 28, 22),
+      new THREE.SphereGeometry(110, 28, 22),
       new THREE.MeshBasicMaterial({ color: 0xd98a5b, transparent: true, opacity: 0.85, fog: false })
     );
-    gasGiant.position.set(-220, 190, -340);
+    gasGiant.position.set(-540, 460, -820);
     planetGroup.add(gasGiant);
     const gasRing = new THREE.Mesh(
-      new THREE.RingGeometry(62, 92, 48),
+      new THREE.RingGeometry(145, 215, 48),
       new THREE.MeshBasicMaterial({ color: 0xf3d5b5, transparent: true, opacity: 0.5, side: THREE.DoubleSide, fog: false })
     );
     gasRing.position.copy(gasGiant.position);
@@ -1021,28 +1003,28 @@ export class PlanetWorld3D {
     planetGroup.add(gasRing);
 
     const moon = new THREE.Mesh(
-      new THREE.SphereGeometry(18, 20, 16),
+      new THREE.SphereGeometry(42, 20, 16),
       new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.78, fog: false })
     );
-    moon.position.set(240, 160, -290);
+    moon.position.set(580, 390, -700);
     planetGroup.add(moon);
     this.skyPlanets = planetGroup;
     this.scene.add(planetGroup);
 
     // 星空（夜になると美しく瞬く！）
-    const starCount = 450;
+    const starCount = 650;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(0.15 + Math.random() * 0.85);
-      const R = 540;
+      const R = 1450;
       starPos[i * 3] = R * Math.sin(ph) * Math.cos(th);
       starPos[i * 3 + 1] = R * Math.cos(ph);
       starPos[i * 3 + 2] = R * Math.sin(ph) * Math.sin(th);
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, transparent: true, opacity: 0.0, fog: false });
+    this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 4.5, transparent: true, opacity: 0.0, fog: false });
     this.starPoints = new THREE.Points(starGeo, this.starMat);
     this.scene.add(this.starPoints);
 
@@ -1054,23 +1036,23 @@ export class PlanetWorld3D {
       opacity: 0.0
     });
     this.cloudMat = cloudMat;
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 28; i++) {
       const cg = new THREE.Group();
       for (let p = 0; p < 3; p++) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(4.5 + Math.random() * 3.5, 10, 8), cloudMat);
-        puff.scale.set(1.6, 0.55, 1.1);
-        puff.position.set((p - 1) * 5.2, Math.random() * 1.2, (Math.random() - 0.5) * 2.5);
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(9 + Math.random() * 7, 10, 8), cloudMat);
+        puff.scale.set(1.8, 0.55, 1.2);
+        puff.position.set((p - 1) * 10.5, Math.random() * 2.0, (Math.random() - 0.5) * 5.0);
         cg.add(puff);
       }
-      cg.position.set((Math.random() - 0.5) * 190, 38 + Math.random() * 14, (Math.random() - 0.5) * 190);
+      cg.position.set((Math.random() - 0.5) * 950, 72 + Math.random() * 28, (Math.random() - 0.5) * 950);
       this.scene.add(cg);
-      this.clouds.push({ group: cg, speed: 1.4 + Math.random() * 1.5 });
+      this.clouds.push({ group: cg, speed: 2.2 + Math.random() * 2.4 });
     }
   }
 
   _buildTerrain() {
-    const size = PLANET_RADIUS * 2.25;
-    const geo = new THREE.PlaneGeometry(size, size, 180, 180);
+    const size = PLANET_RADIUS * 2.2;
+    const geo = new THREE.PlaneGeometry(size, size, 200, 200);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -1084,9 +1066,9 @@ export class PlanetWorld3D {
     this._updateTerrainBiomeColors(0);
 
     const terrainTex = createTerrainTexture('#d8cec4', '#9e8c7e', '#ece4dc');
-    terrainTex.repeat.set(55, 55);
+    terrainTex.repeat.set(120, 120);
     const bumpTex = createTerrainTexture('#808080', '#484848', '#b8b8b8');
-    bumpTex.repeat.set(55, 55);
+    bumpTex.repeat.set(120, 120);
     this.terrainMat = new THREE.MeshStandardMaterial({
       map: terrainTex,
       bumpMap: bumpTex,
@@ -1100,7 +1082,7 @@ export class PlanetWorld3D {
     this.scene.add(this.terrainMesh);
     this.buildableSurfaces.push(this.terrainMesh);
 
-    // 広大な惑星に点在する地層岩（140個）
+    // 超広大な惑星に点在する地層岩（220個）
     const rockGeo = new THREE.DodecahedronGeometry(1, 2);
     const rockTex = createTerrainTexture('#8e7b70', '#5c4d44', '#b0a096');
     this.rockMat = new THREE.MeshStandardMaterial({
@@ -1110,13 +1092,13 @@ export class PlanetWorld3D {
       color: 0x7c4a38,
       roughness: 0.88
     });
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < 220; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 18 + Math.random() * (PLANET_RADIUS - 36);
+      const r = 22 + Math.random() * (PLANET_RADIUS - 80);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       const y = getTerrainY(x, z);
-      const s = 1.8 + Math.random() * 6.8;
+      const s = 2.2 + Math.random() * 9.5;
       const rock = new THREE.Mesh(rockGeo, this.rockMat);
       rock.position.set(x, y + s * 0.3, z);
       rock.scale.set(s * 1.3, s * 0.7, s);
@@ -1131,15 +1113,16 @@ export class PlanetWorld3D {
   }
 
   _buildBiomeLandmarks() {
-    // 1. 南東：中に入って探索できる墜落母船の残骸（貨物室に青い補給クレートが眠る！）
-    const wx = 95, wz = 85;
+    this.landmarks = [];
+
+    // 1. 共通探索スポット①：中に入って探索できる墜落母船の残骸（貨物室に補給クレート＆黄金クレート！）
+    const wx = 115, wz = 105;
     const wy = getTerrainY(wx, wz);
     const wreck = new THREE.Group();
     wreck.position.set(wx, wy, wz);
     const hullMat = new THREE.MeshStandardMaterial({ map: METAL_TEX, color: 0x7b8896, roughness: 0.68, metalness: 0.55 });
     const darkMat = new THREE.MeshStandardMaterial({ map: GRATING_TEX, color: 0x334155, roughness: 0.72, metalness: 0.45 });
 
-    // 歩ける貨物室フロア＆壁＆天井（幅10m × 奥行18m × 高さ5m、北側 -Z が大開口入口！）
     const bayFloor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 18), darkMat);
     bayFloor.position.set(0, 0.15, 0);
     wreck.add(bayFloor);
@@ -1154,7 +1137,6 @@ export class PlanetWorld3D {
       sideWall.position.set(sx, 2.5, 0);
       wreck.add(sideWall);
     }
-    // 墜落した巨大エンジン＆折れた外殻
     const engine = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.8, 12, 14), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 }));
     engine.rotation.x = Math.PI / 2;
     engine.position.set(0, 3.2, 15.0);
@@ -1167,6 +1149,7 @@ export class PlanetWorld3D {
     wreck.add(innerRed);
     this.scene.add(wreck);
     this.wreckPos = new THREE.Vector3(wx, wy, wz);
+    this.landmarks.push({ name: '墜落母船', icon: '🚢', x: wx, z: wz, color: '#f97316' });
 
     if (this.physics) {
       const ow = 'wreck';
@@ -1177,137 +1160,8 @@ export class PlanetWorld3D {
       this.physics.addStaticBox(wx + 5.0, wy + 0.2, wz, 0.4, 4.8, 18.0, 0, ow, true);
     }
 
-    // 2. 北西：氷の氷河谷＆ウラン・クレーター（光る緑の放射性結晶群＋墜落衛星！）
-    const iceMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd8fbff, emissive: 0x2a88a8, emissiveIntensity: 0.22, roughness: 0.1, transmission: 0.45, transparent: true, opacity: 0.85
-    });
-    for (let i = 0; i < 20; i++) {
-      const ix = -95 - Math.random() * 140;
-      const iz = -90 - Math.random() * 140;
-      const iy = getTerrainY(ix, iz);
-      const h = 10 + Math.random() * 20;
-      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.8 + Math.random() * 3.5, h, 6), iceMat);
-      spire.position.set(ix, iy + h * 0.42, iz);
-      spire.rotation.set((Math.random() - 0.5) * 0.28, Math.random() * 3, (Math.random() - 0.5) * 0.28);
-      this.scene.add(spire);
-    }
-    const ux = -115, uz = -105;
-    const uy = getTerrainY(ux, uz);
-    const uraMat = new THREE.MeshStandardMaterial({ color: 0x52ff6e, emissive: 0x16a34a, emissiveIntensity: 0.95, roughness: 0.2 });
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      const r = 4 + (i % 3) * 4.5;
-      const h = 3.5 + Math.random() * 5.5;
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.75, h, 6), uraMat);
-      rod.position.set(ux + Math.cos(a) * r, getTerrainY(ux + Math.cos(a) * r, uz + Math.sin(a) * r) + h * 0.4, uz + Math.sin(a) * r);
-      rod.rotation.set((Math.random() - 0.5) * 0.45, a, (Math.random() - 0.5) * 0.45);
-      this.scene.add(rod);
-    }
-    const uraLight = new THREE.PointLight(0x4ade80, 7, 45);
-    uraLight.position.set(ux, uy + 5, uz);
-    this.scene.add(uraLight);
-
-    // 3. 南西：大アーチ峡谷＆砂の滝（湖誕生後はターコイズの滝へ変化！）
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x8a523c, roughness: 0.92 });
-    for (const [ax, az, rot] of [[-120, 115, 0.4], [-175, 165, -0.3]]) {
-      const ay = getTerrainY(ax, az);
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(24, 4.2, 10, 24, Math.PI), archMat);
-      arch.position.set(ax, ay - 2, az);
-      arch.rotation.y = rot;
-      this.scene.add(arch);
-    }
-    const sfX = -120, sfZ = 115, sfY = getTerrainY(sfX, sfZ);
-    const sfCount = 220;
-    const sfPos = new Float32Array(sfCount * 3);
-    for (let i = 0; i < sfCount; i++) {
-      sfPos[i * 3] = sfX + (Math.random() - 0.5) * 6.5;
-      sfPos[i * 3 + 1] = sfY + Math.random() * 21;
-      sfPos[i * 3 + 2] = sfZ + (Math.random() - 0.5) * 3.2;
-    }
-    const sfGeo = new THREE.BufferGeometry();
-    sfGeo.setAttribute('position', new THREE.BufferAttribute(sfPos, 3));
-    this.sandfallMat = new THREE.PointsMaterial({ color: 0xe6b87a, size: 0.72, transparent: true, opacity: 0.85 });
-    this.sandfallPoints = new THREE.Points(sfGeo, this.sandfallMat);
-    this.sandfallBaseY = sfY;
-    this.scene.add(this.sandfallPoints);
-
-    // 4. 北東：中に入って探索できる「イリジウム大洞窟」（赤く輝く巨大な結晶群！）
-    const cx = 92, cz = -85;
-    const cy = getTerrainY(cx, cz);
-    const caveMat = new THREE.MeshStandardMaterial({ color: 0x3b2420, roughness: 0.94, side: THREE.DoubleSide });
-    const caveDome = new THREE.Mesh(new THREE.SphereGeometry(17, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), caveMat);
-    caveDome.position.set(cx, cy - 1.5, cz);
-    caveDome.scale.set(1.15, 0.82, 1.0);
-    this.scene.add(caveDome);
-    const iriCrysMat = new THREE.MeshStandardMaterial({ color: 0xff4d5a, emissive: 0xe11d48, emissiveIntensity: 0.95, roughness: 0.22, metalness: 0.35 });
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const r = 4.5 + (i % 3) * 3.6;
-      const h = 3.2 + Math.random() * 5.2;
-      const sp = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), iriCrysMat);
-      sp.scale.set(0.7, h * 0.5, 0.7);
-      sp.position.set(cx + Math.cos(a) * r, cy + h * 0.38, cz + Math.sin(a) * r);
-      sp.rotation.set((Math.random() - 0.5) * 0.4, a, (Math.random() - 0.5) * 0.4);
-      this.scene.add(sp);
-    }
-    const caveLight = new THREE.PointLight(0xff4d5a, 9, 42);
-    caveLight.position.set(cx, cy + 7, cz);
-    this.scene.add(caveLight);
-
-    // 5. 西：原作名物「アルミニウムの丘」（銀灰色の六角柱状節理スパイア28本！）
-    const alX = -110, alZ = 10;
-    const alMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.2, roughness: 0.3, metalness: 0.78 });
-    for (let i = 0; i < 28; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 4 + Math.random() * 38;
-      const x = alX + Math.cos(a) * r;
-      const z = alZ + Math.sin(a) * r;
-      const y = getTerrainY(x, z);
-      const h = 6 + Math.random() * 14;
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.9 + Math.random() * 0.7, 1.3 + Math.random() * 0.9, h, 6), alMat);
-      spire.position.set(x, y + h * 0.45, z);
-      spire.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * 3, (Math.random() - 0.5) * 0.22);
-      spire.castShadow = true;
-      spire.receiveShadow = true;
-      this.scene.add(spire);
-      if (this.physics) this.physics.addStaticCylinder(x, y, z, 1.2, h);
-    }
-
-    // 6. 南：古代の異星遺跡「ワーデン神殿」（砂岩オベリスク列柱＋浮遊する古代オーブ！）
-    const rx = 15, rz = 145;
-    const ry = getTerrainY(rx, rz);
-    const ruinMat = new THREE.MeshStandardMaterial({ color: 0xc29b6c, roughness: 0.85 });
-    const ruinFloor = new THREE.Mesh(new THREE.CylinderGeometry(14, 15.5, 0.7, 8), ruinMat);
-    ruinFloor.position.set(rx, ry + 0.35, rz);
-    ruinFloor.receiveShadow = true;
-    this.scene.add(ruinFloor);
-    if (this.physics) this.physics.addStaticBox(rx, ry, rz, 24, 0.7, 24, 0, 'ruins', false);
-
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      const px = rx + Math.cos(a) * 11;
-      const pz = rz + Math.sin(a) * 11;
-      const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 11.5, 4), ruinMat);
-      obelisk.position.set(px, ry + 6.0, pz);
-      obelisk.castShadow = true;
-      this.scene.add(obelisk);
-      if (this.physics) this.physics.addStaticCylinder(px, ry, pz, 0.9, 11.5);
-    }
-    const altar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 1.8, 6), ruinMat);
-    altar.position.set(rx, ry + 1.4, rz);
-    this.scene.add(altar);
-    this.wardenOrb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.35, 0),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x38bdf8, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.15 })
-    );
-    this.wardenOrb.position.set(rx, ry + 4.4, rz);
-    this.scene.add(this.wardenOrb);
-    const ruinLight = new THREE.PointLight(0xfbbf24, 7, 38);
-    ruinLight.position.set(rx, ry + 5.5, rz);
-    this.scene.add(ruinLight);
-
-    // 7. 東：放棄された前哨基地（先発探査隊が残した中に入れるシェルター小屋！）
-    const ox = 140, oz = -5;
+    // 2. 共通探索スポット②：放棄された前哨基地（先発探査隊の中に入れるシェルター！）
+    const ox = 155, oz = -22;
     const oy = getTerrainY(ox, oz);
     const outpost = createBuildingMesh('habitat', false);
     outpost.position.set(ox, oy, oz);
@@ -1322,6 +1176,7 @@ export class PlanetWorld3D {
     this.outpostBounds = { x: ox, y: oy, z: oz, halfX: 2.0, halfZ: 2.0, height: 2.8 };
     this.outpostDoors = outpost.userData.doors || [];
     this.outpostPos = new THREE.Vector3(ox, oy, oz);
+    this.landmarks.push({ name: '前哨基地', icon: '⛺', x: ox, z: oz, color: '#38bdf8' });
     if (this.physics) {
       const oo = 'outpost';
       this.physics.addStaticBox(ox, oy, oz, 4.0, 0.2, 4.0, 0, oo, false);
@@ -1332,189 +1187,253 @@ export class PlanetWorld3D {
       this.physics.addStaticRamp(ox, oy - 1.0, oz - 2.5, 2.3, 1.2, 1.6, Math.PI, oo);
     }
 
-    // 8. 北：硫黄の毒霧地帯（Sulfur Fields — 黄色く光る硫黄噴気孔＆硫黄池！）
-    const sx = 5, sz = -112;
-    const sy = getTerrainY(sx, sz);
-    const sulfurPool = new THREE.Mesh(
-      new THREE.CircleGeometry(18, 24),
-      new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0xca8a04, emissiveIntensity: 0.55, roughness: 0.2 })
-    );
-    sulfurPool.rotation.x = -Math.PI / 2;
-    sulfurPool.position.set(sx, sy + 0.15, sz);
-    this.scene.add(sulfurPool);
-    const ventMat = new THREE.MeshStandardMaterial({ color: 0xd4b238, emissive: 0x856404, emissiveIntensity: 0.3, roughness: 0.85 });
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      const r = 8 + (i % 3) * 7.5;
-      const vx = sx + Math.cos(a) * r, vz = sz + Math.sin(a) * r;
-      const vy = getTerrainY(vx, vz);
-      const h = 2.5 + Math.random() * 4.5;
-      const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.8, h, 7), ventMat);
-      vent.position.set(vx, vy + h * 0.45, vz);
-      this.scene.add(vent);
+    // 3. 選択された世界固有の「10大バイオーム」を3Dプロシージャル造形！（全50世界×全150バイオーム対応！）
+    for (let idx = 0; idx < this.worldCfg.regions.length; idx++) {
+      const reg = this.worldCfg.regions[idx];
+      const b = reg.biome;
+      const rx = reg.x, rz = reg.z;
+      const ry = getTerrainY(rx, rz);
+      const accentHex = '#' + b.accent.toString(16).padStart(6, '0');
+      this.landmarks.push({ name: b.name, icon: b.icon, x: rx, z: rz, color: accentHex });
+
+      const prop = b.propStyle;
+      if (prop === 'volcano') {
+        const lava = new THREE.Mesh(
+          new THREE.CircleGeometry(22, 24),
+          new THREE.MeshBasicMaterial({ color: b.accent })
+        );
+        lava.rotation.x = -Math.PI / 2;
+        lava.position.set(rx, ry + 0.6, rz);
+        this.scene.add(lava);
+        const lgt = new THREE.PointLight(b.accent, 11, 75);
+        lgt.position.set(rx, ry + 11, rz);
+        this.scene.add(lgt);
+        const obsMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.25, metalness: 0.65 });
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          const r = 24 + (i % 2) * 14;
+          const bx = rx + Math.cos(a) * r, bz = rz + Math.sin(a) * r;
+          const h = 10 + (i % 4) * 4.5;
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(2.8, h, 5), obsMat);
+          sp.position.set(bx, getTerrainY(bx, bz) + h * 0.4, bz);
+          this.scene.add(sp);
+        }
+      } else if (prop === 'crystal') {
+        const crysMat = new THREE.MeshStandardMaterial({
+          color: b.accent, emissive: b.accent, emissiveIntensity: 0.85, roughness: 0.16, metalness: 0.35
+        });
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const r = 8 + (i % 4) * 12;
+          const px = rx + Math.cos(a) * r, pz = rz + Math.sin(a) * r;
+          const h = 5.5 + (i % 5) * 2.5;
+          const crys = new THREE.Mesh(new THREE.OctahedronGeometry(1.7, 0), crysMat);
+          crys.scale.set(0.65, h * 0.48, 0.65);
+          crys.position.set(px, getTerrainY(px, pz) + h * 0.38, pz);
+          crys.rotation.set(((i % 3) - 1) * 0.22, a, (((i + 1) % 3) - 1) * 0.22);
+          this.scene.add(crys);
+        }
+        const lgt = new THREE.PointLight(b.accent, 9, 55);
+        lgt.position.set(rx, ry + 10, rz);
+        this.scene.add(lgt);
+      } else if (prop === 'mushroom') {
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
+        const capMat1 = new THREE.MeshStandardMaterial({ color: b.accent, emissive: b.accent, emissiveIntensity: 0.65, roughness: 0.35 });
+        const capMat2 = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.accent, emissiveIntensity: 0.45, roughness: 0.35 });
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2 + (i % 3) * 0.25;
+          const r = 8 + (i % 4) * 13;
+          const mx = rx + Math.cos(a) * r, mz = rz + Math.sin(a) * r;
+          const my = getTerrainY(mx, mz);
+          const h = 5.5 + (i % 4) * 2.4;
+          const mg = new THREE.Group();
+          mg.position.set(mx, my, mz);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, h, 8), stemMat);
+          st.position.y = h * 0.5;
+          mg.add(st);
+          const cap = new THREE.Mesh(new THREE.SphereGeometry(2.8 + (i % 3) * 0.9, 12, 9, 0, Math.PI * 2, 0, Math.PI * 0.52), i % 2 ? capMat1 : capMat2);
+          cap.position.y = h * 0.92;
+          cap.scale.y = 0.56;
+          mg.add(cap);
+          this.scene.add(mg);
+          if (this.physics) this.physics.addStaticCylinder(mx, my, mz, 0.9, h);
+        }
+      } else if (prop === 'ice') {
+        const iceMat = new THREE.MeshPhysicalMaterial({
+          color: b.accent, emissive: b.color, emissiveIntensity: 0.22, roughness: 0.1, transmission: 0.45, transparent: true, opacity: 0.86
+        });
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const r = 10 + (i % 4) * 14;
+          const ix = rx + Math.cos(a) * r, iz = rz + Math.sin(a) * r;
+          const iy = getTerrainY(ix, iz);
+          const h = 12 + (i % 5) * 4.5;
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(3.2 + (i % 3), h, 6), iceMat);
+          spire.position.set(ix, iy + h * 0.42, iz);
+          spire.rotation.set(((i % 3) - 1) * 0.14, a, (((i + 1) % 3) - 1) * 0.14);
+          this.scene.add(spire);
+        }
+      } else if (prop === 'obelisk') {
+        const ruinMat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.82 });
+        const ruinFloor = new THREE.Mesh(new THREE.CylinderGeometry(16, 17.5, 0.7, 8), ruinMat);
+        ruinFloor.position.set(rx, ry + 0.35, rz);
+        ruinFloor.receiveShadow = true;
+        this.scene.add(ruinFloor);
+        if (this.physics) this.physics.addStaticBox(rx, ry, rz, 28, 0.7, 28, 0, 'ruins_' + idx, false);
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const px = rx + Math.cos(a) * 13, pz = rz + Math.sin(a) * 13;
+          const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 13.5, 4), ruinMat);
+          obelisk.position.set(px, ry + 7.0, pz);
+          this.scene.add(obelisk);
+          if (this.physics) this.physics.addStaticCylinder(px, ry, pz, 1.0, 13.5);
+        }
+        const orb = new THREE.Mesh(
+          new THREE.OctahedronGeometry(1.7, 0),
+          new THREE.MeshStandardMaterial({ color: b.accent, emissive: b.accent, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.15 })
+        );
+        orb.position.set(rx, ry + 5.2, rz);
+        this.scene.add(orb);
+        this.wardenOrbs.push({ mesh: orb, baseY: ry + 5.2, phase: idx * 1.1 });
+      } else if (prop === 'floating') {
+        const floatRockMat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.8 });
+        const floatCoreMat = new THREE.MeshStandardMaterial({ color: b.accent, emissive: b.accent, emissiveIntensity: 1.0 });
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          const r = i === 0 ? 0 : 18 + (i % 3) * 14;
+          const fx = rx + Math.cos(a) * r, fz = rz + Math.sin(a) * r;
+          const baseY = getTerrainY(fx, fz) + 12 + (i % 3) * 7;
+          const fg = new THREE.Group();
+          fg.position.set(fx, baseY, fz);
+          fg.add(new THREE.Mesh(new THREE.CylinderGeometry(5.2, 2.5, 4.6, 7), floatRockMat));
+          const antiCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.6, 0), floatCoreMat);
+          antiCore.position.y = -3.2;
+          fg.add(antiCore);
+          this.scene.add(fg);
+          this.floatingIslands.push({ group: fg, baseY, phase: idx + i * 0.8 });
+          if (this.physics) this.physics.addStaticBox(fx, baseY + 1.8, fz, 8.8, 0.5, 8.8, 0, 'float_' + idx + '_' + i, false);
+        }
+      } else if (prop === 'arch') {
+        const archMat = new THREE.MeshStandardMaterial({ color: b.color, roughness: 0.9 });
+        for (let k = 0; k < 2; k++) {
+          const ax = rx + (k === 0 ? 0 : 28), az = rz + (k === 0 ? 0 : -24);
+          const ay = getTerrainY(ax, az);
+          const arch = new THREE.Mesh(new THREE.TorusGeometry(26, 4.5, 10, 24, Math.PI), archMat);
+          arch.position.set(ax, ay - 2, az);
+          arch.rotation.y = k === 0 ? 0.45 : -0.45;
+          this.scene.add(arch);
+        }
+        const sfCount = 140;
+        const sfPos = new Float32Array(sfCount * 3);
+        for (let i = 0; i < sfCount; i++) {
+          sfPos[i * 3] = rx + (Math.random() - 0.5) * 7.5;
+          sfPos[i * 3 + 1] = ry + Math.random() * 23;
+          sfPos[i * 3 + 2] = rz + (Math.random() - 0.5) * 3.5;
+        }
+        const sfGeo = new THREE.BufferGeometry();
+        sfGeo.setAttribute('position', new THREE.BufferAttribute(sfPos, 3));
+        const sfMat = new THREE.PointsMaterial({ color: b.accent, size: 0.85, transparent: true, opacity: 0.85 });
+        const sfPts = new THREE.Points(sfGeo, sfMat);
+        this.scene.add(sfPts);
+        this.sandfalls.push({ points: sfPts, mat: sfMat, baseY: ry, baseColor: b.accent });
+      } else if (prop === 'spire') {
+        const spMat = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.accent, emissiveIntensity: 0.18, roughness: 0.3, metalness: 0.72 });
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          const r = 8 + (i % 4) * 14;
+          const sx = rx + Math.cos(a) * r, sz = rz + Math.sin(a) * r;
+          const sy = getTerrainY(sx, sz);
+          const h = 8 + (i % 5) * 4;
+          const sp = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.8, h, 6), spMat);
+          sp.position.set(sx, sy + h * 0.45, sz);
+          this.scene.add(sp);
+          if (this.physics) this.physics.addStaticCylinder(sx, sy, sz, 1.5, h);
+        }
+      } else if (prop === 'vent') {
+        const pool = new THREE.Mesh(
+          new THREE.CircleGeometry(20, 24),
+          new THREE.MeshStandardMaterial({ color: b.accent, emissive: b.accent, emissiveIntensity: 0.5, roughness: 0.2 })
+        );
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(rx, ry + 0.18, rz);
+        this.scene.add(pool);
+        const ventMat = new THREE.MeshStandardMaterial({ color: b.color, emissive: b.accent, emissiveIntensity: 0.25, roughness: 0.82 });
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * Math.PI * 2;
+          const r = 10 + (i % 3) * 10;
+          const vx = rx + Math.cos(a) * r, vz = rz + Math.sin(a) * r;
+          const vy = getTerrainY(vx, vz);
+          const h = 3.2 + (i % 4) * 1.6;
+          const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 2.0, h, 7), ventMat);
+          vent.position.set(vx, vy + h * 0.45, vz);
+          this.scene.add(vent);
+        }
+      } else {
+        // wreck / meteor core debris
+        const core = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(7.5, 1),
+          new THREE.MeshStandardMaterial({ color: b.color, emissive: b.accent, emissiveIntensity: 0.72, roughness: 0.42, metalness: 0.65 })
+        );
+        core.position.set(rx, ry + 5.0, rz);
+        this.scene.add(core);
+        const lgt = new THREE.PointLight(b.accent, 9, 55);
+        lgt.position.set(rx, ry + 12, rz);
+        this.scene.add(lgt);
+        if (this.physics) this.physics.addStaticCylinder(rx, ry, rz, 7.2, 9.5);
+      }
     }
-
-    // 9. 北東奥：灼熱の火山カルデラ（黒曜石スパイア＋火口の溶岩湖！）
-    const vx = 215, vz = -195;
-    const vy = getTerrainY(vx, vz);
-    const lavaLake = new THREE.Mesh(
-      new THREE.CircleGeometry(17, 24),
-      new THREE.MeshBasicMaterial({ color: 0xff4500 })
-    );
-    lavaLake.rotation.x = -Math.PI / 2;
-    lavaLake.position.set(vx, vy + 0.5, vz);
-    this.scene.add(lavaLake);
-    const volcLight = new THREE.PointLight(0xff5500, 12, 65);
-    volcLight.position.set(vx, vy + 9, vz);
-    this.scene.add(volcLight);
-    const obsMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.22, metalness: 0.65 });
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const r = 20 + (i % 2) * 10;
-      const bx = vx + Math.cos(a) * r, bz = vz + Math.sin(a) * r;
-      const h = 8 + Math.random() * 14;
-      const sp = new THREE.Mesh(new THREE.ConeGeometry(2.2, h, 5), obsMat);
-      sp.position.set(bx, getTerrainY(bx, bz) + h * 0.4, bz);
-      this.scene.add(sp);
-    }
-
-    // 10. 東奥：巨大隕石クレーター（クレーター中央の超巨大発光隕石コア！）
-    const crX = 245, crZ = -5;
-    const crY = getTerrainY(crX, crZ);
-    const bigMeteor = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(6.5, 1),
-      new THREE.MeshStandardMaterial({ color: 0x292524, emissive: 0xf97316, emissiveIntensity: 0.85, roughness: 0.45, metalness: 0.6 })
-    );
-    bigMeteor.position.set(crX, crY + 4.2, crZ);
-    this.scene.add(bigMeteor);
-    const crLight = new THREE.PointLight(0xf97316, 10, 55);
-    crLight.position.set(crX, crY + 12, crZ);
-    this.scene.add(crLight);
-    if (this.physics) this.physics.addStaticCylinder(crX, crY, crZ, 6.2, 8.5);
-
-    // 11. 南東奥：原作名物「発光キノコ渓谷（Mushroom River）」— 巨大発光キノコ18本！
-    const mx = 210, mz = 190;
-    const stemMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
-    const capMats = [
-      new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.75, roughness: 0.35 }),
-      new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.75, roughness: 0.35 })
-    ];
-    for (let i = 0; i < 18; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 4 + Math.random() * 44;
-      const x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r;
-      const y = getTerrainY(x, z);
-      const h = 4.5 + Math.random() * 7.5;
-      const mg = new THREE.Group();
-      mg.position.set(x, y, z);
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, h, 8), stemMat);
-      st.position.y = h * 0.5;
-      mg.add(st);
-      const cap = new THREE.Mesh(new THREE.SphereGeometry(2.4 + Math.random() * 2.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), capMats[i % 2]);
-      cap.position.y = h * 0.92;
-      cap.scale.y = 0.58;
-      mg.add(cap);
-      this.scene.add(mg);
-      if (this.physics) this.physics.addStaticCylinder(x, y, z, 0.8, h);
-    }
-    const mushLight = new THREE.PointLight(0xa855f7, 8, 52);
-    mushLight.position.set(mx, getTerrainY(mx, mz) + 8, mz);
-    this.scene.add(mushLight);
-
-    // 12. 南奥：紫水晶＆ゼオライト結晶渓谷（Amethyst Canyon）
-    const ax = 0, az = 248;
-    const ameMat = new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.85, roughness: 0.16, metalness: 0.35 });
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const r = 6 + (i % 4) * 9.5;
-      const px = ax + Math.cos(a) * r, pz = az + Math.sin(a) * r;
-      const h = 4.5 + Math.random() * 8.5;
-      const crys = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), ameMat);
-      crys.scale.set(0.65, h * 0.48, 0.65);
-      crys.position.set(px, getTerrainY(px, pz) + h * 0.38, pz);
-      crys.rotation.set((Math.random() - 0.5) * 0.45, a, (Math.random() - 0.5) * 0.45);
-      this.scene.add(crys);
-    }
-
-    // 13. 西奥：重力異常・浮遊岩渓谷（空中に浮かぶ9つの浮遊島！）
-    const gx = -215, gz = 5;
-    this.floatingIslands = [];
-    const floatRockMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82 });
-    const floatCoreMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.0 });
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2;
-      const r = i === 0 ? 0 : 14 + (i % 3) * 11;
-      const fx = gx + Math.cos(a) * r, fz = gz + Math.sin(a) * r;
-      const baseY = getTerrainY(fx, fz) + 10 + (i % 3) * 6;
-      const fg = new THREE.Group();
-      fg.position.set(fx, baseY, fz);
-      const topRock = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 2.2, 4.2, 7), floatRockMat);
-      fg.add(topRock);
-      const antiCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), floatCoreMat);
-      antiCore.position.y = -3.0;
-      fg.add(antiCore);
-      this.scene.add(fg);
-      this.floatingIslands.push({ group: fg, baseY, phase: i * 0.9 });
-      if (this.physics) this.physics.addStaticBox(fx, baseY + 1.6, fz, 7.6, 0.5, 7.6, 0, 'float_island', false);
-    }
-
-    // GPSレーダー＆コンパス用 全13大ランドマーク登録
-    this.landmarks = [
-      { name: '墜落母船', icon: '🚢', x: wx, z: wz, color: '#f97316' },
-      { name: 'イリジウム洞窟', icon: '💎', x: cx, z: cz, color: '#ff4d5a' },
-      { name: 'ウラン渓谷', icon: '☢️', x: ux, z: uz, color: '#4ade80' },
-      { name: 'アルミの丘', icon: '🪙', x: alX, z: alZ, color: '#cbd5e1' },
-      { name: '古代遺跡', icon: '🏛️', x: rx, z: rz, color: '#fbbf24' },
-      { name: '前哨基地', icon: '⛺', x: ox, z: oz, color: '#38bdf8' },
-      { name: '砂の滝', icon: '🏜️', x: sfX, z: sfZ, color: '#e6b87a' },
-      { name: '硫黄地帯', icon: '🟡', x: sx, z: sz, color: '#eab308' },
-      { name: '火山カルデラ', icon: '🌋', x: vx, z: vz, color: '#ef4444' },
-      { name: '大隕石クレーター', icon: '☄️', x: crX, z: crZ, color: '#fb923c' },
-      { name: 'キノコ渓谷', icon: '🍄', x: mx, z: mz, color: '#a855f7' },
-      { name: '紫水晶渓谷', icon: '🔮', x: ax, z: az, color: '#c084fc' },
-      { name: '浮遊岩渓谷', icon: '🪨', x: gx, z: gz, color: '#38bdf8' }
-    ];
   }
 
-  // 原作名物：惑星各地＆墜落船・ポッド内に配置された「青い補給クレート」
+  // 原作名物：惑星各地＆墜落船・ポッド内＆選択された世界の全10バイオームに配置された補給クレート！
   _buildSupplyCrates() {
-    const wy = this.wreckPos ? this.wreckPos.y + 0.3 : getTerrainY(95, 85);
+    const wy = this.wreckPos ? this.wreckPos.y + 0.3 : getTerrainY(115, 105);
+    const wx = this.wreckPos ? this.wreckPos.x : 115;
+    const wz = this.wreckPos ? this.wreckPos.z : 105;
     const py = this.podBounds ? this.podBounds.y + 0.22 : getTerrainY(0, -5.5) + 0.22;
+    const ox = this.outpostPos ? this.outpostPos.x : 155;
+    const oz = this.outpostPos ? this.outpostPos.z : -22;
+    const oy = this.outpostPos ? this.outpostPos.y + 0.22 : getTerrainY(ox, oz) + 0.22;
+
     const specs = [
-      // 1. 初期ポッド内の支給クレート（宇宙食・水ボトル・鉄・シード！）
+      // 1. 初期ポッド内の支給クレート
       { id: 'crate_pod', x: -1.55, y: py, z: -6.9, loot: { spaceFood: 2, waterBottle: 2, iron: 2, seed: 1 } },
-      // 2. 墜落母船の貨物室内（4個の高品質クレート！）
-      { id: 'crate_wreck_1', x: 92, y: wy, z: 83, loot: { aluminum: 3, spaceFood: 2, microchip: 1 } },
-      { id: 'crate_wreck_2', x: 98, y: wy, z: 86, loot: { iridium: 2, titanium: 3, waterBottle: 2 } },
-      { id: 'crate_wreck_3', x: 92.5, y: wy, z: 90, loot: { uranium: 2, aluminum: 2, microchip: 1 } },
-      { id: 'crate_wreck_4', x: 97.5, y: wy, z: 91, loot: { seed: 2, spaceFood: 2, o2Capsule: 2 } },
-      // 3. 盆地周辺＆各バイオームの探索クレート
+      // 2. 墜落母船の貨物室内（4個＋黄金クレート1個！）
+      { id: 'crate_wreck_1', x: wx - 3, y: wy, z: wz - 2, loot: { aluminum: 3, spaceFood: 2, microchip: 1 } },
+      { id: 'crate_wreck_2', x: wx + 3, y: wy, z: wz + 1, loot: { iridium: 2, titanium: 3, waterBottle: 2 } },
+      { id: 'crate_wreck_3', x: wx - 2.5, y: wy, z: wz + 5, loot: { uranium: 2, aluminum: 2, microchip: 1 } },
+      { id: 'crate_wreck_4', x: wx + 2.5, y: wy, z: wz + 6, loot: { seed: 2, spaceFood: 2, o2Capsule: 2 } },
+      { id: 'gold_wreck', x: wx, y: wy, z: wz + 8, golden: true, loot: { superAlloy: 3, microchip: 1, spaceFood: 2 } },
+      // 3. 中央盆地＆放棄された前哨基地
       { id: 'crate_basin_1', x: 24, y: null, z: -18, loot: { iron: 2, titanium: 2, waterBottle: 1, spaceFood: 1 } },
       { id: 'crate_basin_2', x: -28, y: null, z: 22, loot: { cobalt: 2, magnesium: 2, silicon: 2, seed: 1 } },
-      { id: 'crate_iridium_1', x: 75, y: null, z: -68, loot: { iridium: 3, aluminum: 2, microchip: 1 } },
-      { id: 'crate_iridium_2', x: 118, y: null, z: -102, loot: { iridium: 3, spaceFood: 2, o2Capsule: 2 } },
-      { id: 'crate_ice_1', x: -85, y: null, z: -72, loot: { ice: 3, aluminum: 2, uranium: 1, waterBottle: 2 } },
-      { id: 'crate_ice_2', x: -128, y: null, z: -115, loot: { uranium: 3, microchip: 1, spaceFood: 2 } },
-      { id: 'crate_arch_1', x: -95, y: null, z: 95, loot: { aluminum: 3, seed: 2, microchip: 1 } },
-      { id: 'crate_arch_2', x: -145, y: null, z: 135, loot: { iridium: 2, uranium: 2, spaceFood: 2 } },
-      // 4. 秘密の「黄金のクレート」（原作の超レア探索アイテム：超合金＋チップ！）
-      { id: 'gold_wreck', x: 95, y: wy, z: 93, golden: true, loot: { superAlloy: 3, microchip: 1, spaceFood: 2 } },
-      { id: 'gold_arch', x: -120, y: null, z: 115, golden: true, loot: { superAlloy: 3, iridium: 2, microchip: 1 } },
-      { id: 'gold_ice', x: -110, y: null, z: -98, golden: true, loot: { superAlloy: 3, uranium: 2, microchip: 1 } },
-      // 5. 新ランドマーク専用クレート（イリジウム洞窟・アルミの丘・古代遺跡・前哨基地・ウラン渓谷！）
-      { id: 'crate_iri_cave', x: 92, y: null, z: -85, loot: { iridium: 4, superAlloy: 2, o2Capsule: 2 } },
-      { id: 'crate_al_hills', x: -110, y: null, z: 10, loot: { aluminum: 5, titanium: 3, microchip: 1 } },
-      { id: 'gold_ruins', x: 15, y: getTerrainY(15, 145) + 0.7, z: 141, golden: true, loot: { superAlloy: 4, microchip: 2, seed: 3 } },
-      { id: 'crate_outpost', x: 140, y: getTerrainY(140, -5) + 0.22, z: -6, loot: { spaceFood: 3, waterBottle: 3, microchip: 1, aluminum: 2 } },
-      { id: 'crate_uranium', x: -115, y: null, z: -102, loot: { uranium: 4, superAlloy: 2, o2Capsule: 2 } },
-      // 6. 新6バイオームの探索クレート＆黄金クレート！
-      { id: 'crate_sulfur', x: 12, y: null, z: -112, loot: { magnesium: 4, silicon: 3, aluminum: 2, waterBottle: 2 } },
-      { id: 'gold_volcano', x: 204, y: null, z: -188, golden: true, loot: { superAlloy: 4, iridium: 4, microchip: 1 } },
-      { id: 'gold_crater', x: 238, y: null, z: -2, golden: true, loot: { superAlloy: 5, uranium: 3, microchip: 1 } },
-      { id: 'crate_mushroom', x: 210, y: null, z: 185, loot: { seed: 4, spaceFood: 3, superAlloy: 2, microchip: 1 } },
-      { id: 'crate_amethyst', x: 4, y: null, z: 245, loot: { iridium: 3, uranium: 2, superAlloy: 2, microchip: 1 } },
-      { id: 'gold_floating', x: -215, y: getTerrainY(-215, 5) + 12.1, z: 5, golden: true, loot: { superAlloy: 5, microchip: 2, o2Capsule: 3 } }
+      { id: 'crate_outpost', x: ox, y: oy, z: oz - 1, loot: { spaceFood: 3, waterBottle: 3, microchip: 1, aluminum: 2 } }
     ];
+
+    // 4. 現在の世界の「全10バイオーム」それぞれに補給クレート＆黄金クレートを動的配置！
+    const biomeLoots = [
+      { iridium: 4, aluminum: 3, microchip: 1 },
+      { uranium: 4, superAlloy: 2, o2Capsule: 2 },
+      { superAlloy: 4, microchip: 2, spaceFood: 2 },
+      { aluminum: 5, titanium: 3, waterBottle: 2 },
+      { seed: 4, spaceFood: 3, microchip: 1 }
+    ];
+    for (let i = 0; i < this.worldCfg.regions.length; i++) {
+      const reg = this.worldCfg.regions[i];
+      const isGold = i % 3 === 2;
+      const cx = reg.x + 8;
+      const cz = reg.z + 6;
+      const cy = reg.biome.propStyle === 'floating' ? getTerrainY(reg.x, reg.z) + 14.3 : null;
+      specs.push({
+        id: `${isGold ? 'gold' : 'crate'}_${reg.biome.id}`,
+        x: reg.biome.propStyle === 'floating' ? reg.x : cx,
+        y: cy,
+        z: reg.biome.propStyle === 'floating' ? reg.z : cz,
+        golden: isGold,
+        loot: isGold
+          ? { superAlloy: 5, microchip: 2, iridium: 3, uranium: 2 }
+          : { ...biomeLoots[i % biomeLoots.length] }
+      });
+    }
 
     for (const s of specs) {
       const cy = s.y !== null ? s.y : getTerrainY(s.x, s.z);
@@ -1570,24 +1489,22 @@ export class PlanetWorld3D {
     const pos = this.terrainGeo.attributes.position;
     const norm = this.terrainGeo.attributes.normal;
     const colAttr = this.terrainGeo.attributes.color;
+    const cfg = this.worldCfg;
 
     const cSand = new THREE.Color(0x9c7458).lerp(new THREE.Color(0x8a8268), greenT);
-    const cSoil = new THREE.Color(0xb25c3c).lerp(new THREE.Color(0x3f7a47), greenT);
+    const cSoil = new THREE.Color(cfg.skyStart).lerp(new THREE.Color(0x3f7a47), greenT);
     const cRock = new THREE.Color(0x6b4132).lerp(new THREE.Color(0x5b6366), greenT);
     const cPeak = new THREE.Color(0x8c5642).lerp(new THREE.Color(0x7c8488), greenT);
 
-    // バイオーム固有の鮮やかな大地パレット！
-    const cSulfur = new THREE.Color(0xcab538);
-    const cVolcano = new THREE.Color(0x282124);
-    const cLavaGlow = new THREE.Color(0x9e2414);
-    const cGlacier = new THREE.Color(0xc8e7f8);
-    const cAluminum = new THREE.Color(0x6e7886);
-    const cMushroom = new THREE.Color(0x264b5e);
-    const cAmethyst = new THREE.Color(0x5c3c72);
-    const cDune = new THREE.Color(0xd19858);
-    const cIridium = new THREE.Color(0x8f2c28);
-    const cGrav = new THREE.Color(0x33475c);
+    // 選択された世界の10バイオームの固有色を事前生成
+    const regionColors = cfg.regions.map((r) => ({
+      x: r.x,
+      z: r.z,
+      invRad2: 1 / (r.radius * r.radius * 0.78),
+      col: new THREE.Color(r.biome.color)
+    }));
     const tmp = new THREE.Color();
+    const biomeKeep = 1 - greenT * 0.28;
 
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
@@ -1597,47 +1514,17 @@ export class PlanetWorld3D {
       const slope = 1 - Math.max(0, Math.min(1, ny));
 
       if (y < 0.8) tmp.copy(cSand);
-      else if (y > 9.5) tmp.copy(cPeak);
+      else if (y > 11.5) tmp.copy(cPeak);
       else tmp.copy(cSoil);
 
-      // 各バイオームの地質色を滑らかにブレンド
-      const bSulf = Math.exp(-((x - 5) ** 2 + (z + 112) ** 2) / 1900);
-      if (bSulf > 0.04) tmp.lerp(cSulfur, Math.min(1, bSulf * 1.15));
-
-      const bVolc = Math.exp(-((x - 215) ** 2 + (z + 195) ** 2) / 3600);
-      if (bVolc > 0.04) {
-        const innerLava = Math.exp(-((x - 215) ** 2 + (z + 195) ** 2) / 480);
-        tmp.lerp(innerLava > 0.25 ? cLavaGlow : cVolcano, Math.min(1, bVolc * 1.2));
-      }
-
-      const bIce = Math.exp(-((x + 135) ** 2 + (z + 135) ** 2) / 6200);
-      if (bIce > 0.04) tmp.lerp(cGlacier, Math.min(1, bIce * 1.1));
-
-      const bAl = Math.exp(-((x + 110) ** 2 + (z - 10) ** 2) / 2400);
-      if (bAl > 0.04) tmp.lerp(cAluminum, Math.min(1, bAl * 1.05));
-
-      const bMush = Math.exp(-((x - 210) ** 2 + (z - 190) ** 2) / 3400);
-      if (bMush > 0.04) tmp.lerp(cMushroom, Math.min(1, bMush * 1.1));
-
-      const bAme = Math.exp(-((x - 0) ** 2 + (z - 248) ** 2) / 2800);
-      if (bAme > 0.04) tmp.lerp(cAmethyst, Math.min(1, bAme * 1.1));
-
-      const bDune = Math.exp(-((x - 100) ** 2 + (z - 90) ** 2) / 3600);
-      if (bDune > 0.04) tmp.lerp(cDune, Math.min(1, bDune * 0.85));
-
-      const bIri = Math.exp(-((x - 92) ** 2 + (z + 85) ** 2) / 2200);
-      if (bIri > 0.04) tmp.lerp(cIridium, Math.min(1, bIri * 0.95));
-
-      const bGrav = Math.exp(-((x + 215) ** 2 + (z - 5) ** 2) / 2800);
-      if (bGrav > 0.04) tmp.lerp(cGrav, Math.min(1, bGrav * 1.0));
-
-      // ワールドプリセット固有の色調アレンジ
-      if (currentWorldType === 'glacier') {
-        tmp.lerp(cGlacier, 0.55 * (1 - greenT * 0.5));
-      } else if (currentWorldType === 'canyon') {
-        tmp.lerp(cIridium, 0.35 * (1 - greenT * 0.4));
-      } else if (currentWorldType === 'archipelago') {
-        tmp.lerp(cDune, 0.3 * (1 - greenT * 0.5));
+      // 現在の世界の10大バイオームの地質色を滑らかにブレンド！
+      for (let k = 0; k < regionColors.length; k++) {
+        const rc = regionColors[k];
+        const d2 = (x - rc.x) ** 2 + (z - rc.z) ** 2;
+        const w = Math.exp(-d2 * rc.invRad2);
+        if (w > 0.03) {
+          tmp.lerp(rc.col, Math.min(0.95, w * 1.15 * biomeKeep));
+        }
       }
 
       // 急斜面は露岩色へブレンド
@@ -1654,7 +1541,7 @@ export class PlanetWorld3D {
     geo.rotateX(-Math.PI / 2);
     this.waterNormalTex = createWaterNormalTexture();
     this.waterMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1ea8cc,
+      color: this.worldCfg.waterColor,
       emissive: 0x073b4f,
       emissiveIntensity: 0.22,
       normalMap: this.waterNormalTex,
@@ -1963,10 +1850,10 @@ export class PlanetWorld3D {
       depthWrite: false
     });
     this.auroraMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(160, 175, 42, 48, 1, true, 0, Math.PI * 1.3),
+      new THREE.CylinderGeometry(420, 460, 95, 48, 1, true, 0, Math.PI * 1.3),
       this.auroraMat
     );
-    this.auroraMesh.position.set(0, 78, 0);
+    this.auroraMesh.position.set(0, 185, 0);
     this.scene.add(this.auroraMesh);
   }
 
@@ -2019,31 +1906,17 @@ export class PlanetWorld3D {
       x = nearPos.x + Math.cos(a) * r;
       z = nearPos.z + Math.sin(a) * r;
       y = popVel ? nearPos.y : getTerrainY(x, z);
-    } else if (type === 'iridium') {
-      // 北東：イリジウム渓谷に集中分布
-      x = 45 + Math.random() * 165;
-      z = -45 - Math.random() * 165;
-      y = getTerrainY(x, z);
-    } else if (type === 'superAlloy') {
-      // 南西：大アーチ峡谷の奥に点在
-      x = -65 - Math.random() * 140;
-      z = 65 + Math.random() * 140;
-      y = getTerrainY(x, z);
-    } else if (type === 'uranium') {
-      // 北西：氷河谷＆遠方に分布
-      x = -55 - Math.random() * 175;
-      z = -55 - Math.random() * 175;
-      y = getTerrainY(x, z);
-    } else if (type === 'aluminum') {
-      // 渓谷・残骸周辺に分布
+    } else if (type === 'iridium' || type === 'superAlloy' || type === 'uranium' || type === 'aluminum') {
+      // 選択された世界の10大バイオーム周辺にレア鉱石を豊富に分布！
+      const reg = this.worldCfg.regions[Math.floor(Math.random() * this.worldCfg.regions.length)];
       const a = Math.random() * Math.PI * 2;
-      const r = 42 + Math.random() * 150;
-      x = Math.cos(a) * r;
-      z = Math.sin(a) * r;
+      const r = 10 + Math.random() * (reg.radius * 0.9);
+      x = reg.x + Math.cos(a) * r;
+      z = reg.z + Math.sin(a) * r;
       y = getTerrainY(x, z);
     } else {
-      const minR = type === 'seed' ? 18 : 9;
-      const maxR = PLANET_RADIUS - 14;
+      const minR = type === 'seed' ? 18 : 10;
+      const maxR = Math.random() < 0.45 ? 260 : PLANET_RADIUS - 80;
       const a = Math.random() * Math.PI * 2;
       const r = minR + Math.random() * (maxR - minR);
       x = Math.cos(a) * r;
@@ -2383,7 +2256,7 @@ export class PlanetWorld3D {
       sky.multiplyScalar(dayFactor);
       this.scene.background.copy(sky);
       this.scene.fog.color.copy(sky);
-      this.scene.fog.density = 0.0085 - skyT * 0.0038;
+      this.scene.fog.density = 0.0040 - skyT * 0.0022;
 
       this.skyUniforms.topColor.value.copy(sky).multiplyScalar(0.65);
       this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color(0xfff1e0).multiplyScalar(dayFactor), 0.35);
@@ -2394,7 +2267,7 @@ export class PlanetWorld3D {
     this.cloudMat.opacity = cloudT * 0.78;
     for (const c of this.clouds) {
       c.group.position.x += c.speed * dt;
-      if (c.group.position.x > 110) c.group.position.x = -110;
+      if (c.group.position.x > 520) c.group.position.x = -520;
     }
 
     // STAGE 6 Moss (3400〜5200) で大地が緑化！
@@ -2484,26 +2357,30 @@ export class PlanetWorld3D {
       this.auroraMat.color.setHSL(hue, 0.85, 0.6);
     }
 
-    // 古代ワーデン神殿オーブ回転＆浮遊岩ゆらぎ＆南西「砂の滝 → ターコイズの滝」アニメーション！
-    if (this.wardenOrb) {
-      this.wardenOrb.rotation.y += dt * 1.1;
-      this.wardenOrb.position.y += Math.sin(this.time * 2.2) * dt * 0.35;
+    // 古代遺跡オーブ回転＆浮遊岩ゆらぎ＆滝/砂の滝アニメーション！
+    if (this.wardenOrbs) {
+      for (const wo of this.wardenOrbs) {
+        wo.mesh.rotation.y += dt * 1.1;
+        wo.mesh.position.y = wo.baseY + Math.sin(this.time * 2.2 + wo.phase) * 0.45;
+      }
     }
     if (this.floatingIslands) {
       for (const fi of this.floatingIslands) {
         fi.group.position.y = fi.baseY + Math.sin(this.time * 0.9 + fi.phase) * 0.45;
       }
     }
-    if (this.sandfallPoints) {
+    if (this.sandfalls) {
       const isWater = tVal >= 1250;
-      this.sandfallMat.color.setHex(isWater ? 0x38bdf8 : 0xe6b87a);
-      const sp = this.sandfallPoints.geometry.attributes.position;
-      for (let i = 0; i < sp.count; i++) {
-        let sy = sp.getY(i) - dt * (isWater ? 14 : 9);
-        if (sy < this.sandfallBaseY) sy = this.sandfallBaseY + 21;
-        sp.setY(i, sy);
+      for (const sf of this.sandfalls) {
+        sf.mat.color.setHex(isWater ? 0x38bdf8 : sf.baseColor);
+        const sp = sf.points.geometry.attributes.position;
+        for (let i = 0; i < sp.count; i++) {
+          let sy = sp.getY(i) - dt * (isWater ? 14 : 9);
+          if (sy < sf.baseY) sy = sf.baseY + 23;
+          sp.setY(i, sy);
+        }
+        sp.needsUpdate = true;
       }
-      sp.needsUpdate = true;
     }
 
     // 仲間ウーパー（STAGE 7〜STAGE 12〜14 で賑やかに！）

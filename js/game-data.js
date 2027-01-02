@@ -1,34 +1,8 @@
-// 原作『The Planet Crafter』完全再現データ定義（資源・超合金・T1〜T3設備・4種ロケット・指標別解放・全15ステージ）
+// 原作『The Planet Crafter』完全再現データ定義（資源・超合金・T1〜T3設備・4種ロケット・指標別解放・全15ステージ・全50世界＆全150バイオーム）
 
-export const GAME_VERSION = 'v4.7.1';
+export const GAME_VERSION = 'v5.0.0';
 
-// 新規作成時に選べる4つの惑星ワールドタイプ
-export const WORLD_PRESETS = [
-  {
-    id: 'prime',
-    name: '惑星プライム（標準・全14バイオーム）',
-    icon: '🪐',
-    desc: '中央の湖・火山・キノコ渓谷・古代遺跡・氷河など全14バイオームが揃う王道ワールド'
-  },
-  {
-    id: 'archipelago',
-    name: 'アクア諸島（大海洋＆島々）',
-    icon: '🏝️',
-    desc: '広い海と点在する高台島！水上デッキや海底基地づくりに最適な海洋ワールド'
-  },
-  {
-    id: 'canyon',
-    name: '紅蓮の大渓谷（火山＆高台メサ）',
-    icon: '🌋',
-    desc: '切り立った渓谷とメサ台地が広がるダイナミック地形！空中足場＆飛行探索が楽しい'
-  },
-  {
-    id: 'glacier',
-    name: '氷結の星（極寒氷河ワールド）',
-    icon: '❄️',
-    desc: '白銀の氷原と深いクレーターが支配する極寒惑星！氷・コバルト・ウランが豊富'
-  }
-];
+export { WORLD_CATEGORIES, BIOMES_150, WORLD_PRESETS, getWorldConfig, getBiomeAtWorld } from './worlds-catalog.js?v=500';
 
 export const RESOURCE_DEFS = {
   iron: { name: '鉄', icon: '⚙️', color: 0x9aa5b1, kind: 'ore' },

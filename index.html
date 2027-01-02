@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="crafter.css?v=462" />
+  <link rel="stylesheet" href="crafter.css?v=470" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script type="importmap">
     {
@@ -27,20 +27,11 @@
       <div class="ch-dot"></div>
     </div>
 
-    <!-- 右上常設コントロール（持ち物・クラフト・設計図・解体・ライト・更新・オンライン・通信・ガイド・音） -->
+    <!-- 右上ミニマルコントロール（プレイ画面のアイコンを極限までスッキリ！） -->
     <div class="top-controls">
-      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.6.2</span>
-      <button id="btn-saves" class="icon-btn hidden" title="セーブデータ管理・手動セーブ">💾</button>
-      <button id="btn-inventory" class="icon-btn hidden" title="バックパック＆装備 [E / I]">🎒</button>
-      <button id="btn-crafter" class="icon-btn hidden" title="クラフトステーション [C]">⚒️</button>
-      <button id="btn-blueprint" class="icon-btn hidden" title="設計図・建築メニュー [B / Tab]">🛠️</button>
-      <button id="btn-deconstruct" class="icon-btn hidden" title="解体モード切替 [X]">🔨</button>
-      <button id="btn-light" class="icon-btn hidden" title="フラッシュライト ON/OFF [L]">🔦</button>
+      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.7.0</span>
       <button id="btn-refresh" class="icon-btn" title="ゲームを最新に更新">🔄</button>
-      <button id="btn-online" class="icon-btn hidden" title="オンライン協力プレイ">🌐</button>
-      <button id="btn-comms" class="icon-btn hidden" title="受信メッセージ">📡</button>
-      <button id="btn-help" class="icon-btn hidden" title="操作ガイド">❓</button>
-      <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF">🔊</button>
+      <button id="btn-menu" class="icon-btn hidden" title="メニュー・退出・オンライン・セーブ">☰</button>
     </div>
 
     <!-- HUD -->
@@ -360,6 +351,25 @@
       </div>
     </div>
 
+    <!-- ポーズ＆クイックメニューモーダル (☰ ボタン) -->
+    <div id="pause-modal" class="overlay hidden">
+      <div class="glass-card pause-card">
+        <h2 class="modal-title">☰ メニュー</h2>
+        <div class="pause-grid">
+          <button class="secondary-btn" id="btn-pause-saves" type="button">💾 セーブ管理・手動セーブ</button>
+          <button class="secondary-btn" id="btn-pause-online" type="button">🌐 オンライン協力プレイ</button>
+          <button class="secondary-btn" id="btn-pause-comms" type="button">📡 軌道通信ログ</button>
+          <button class="secondary-btn" id="btn-pause-help" type="button">❓ 操作ガイド</button>
+          <button class="secondary-btn" id="btn-pause-light" type="button">🔦 フラッシュライト切替 [L]</button>
+          <button class="secondary-btn" id="btn-pause-sound" type="button">🔊 サウンド ON/OFF</button>
+        </div>
+        <div class="pause-actions">
+          <button class="primary-btn" id="btn-pause-resume" type="button">▶️ ゲームへ戻る</button>
+          <button class="danger-btn" id="btn-exit-world" type="button">🚪 セーブしてワールドを退出</button>
+        </div>
+      </div>
+    </div>
+
     <!-- タイトル画面 -->
     <main id="title-screen" class="overlay">
       <div class="glass-card title-card">
@@ -369,7 +379,7 @@
           <span class="game-subtitle">〜 惑星プライム・テラフォーミング計画 〜</span>
         </h1>
         <p class="title-desc">
-          不毛の赤い惑星「プライム」へ単独降下し、生存・資源採掘・基地建設・設備稼働を駆使して<br />
+          不毛の赤い惑星へ単独降下し、生存・資源採掘・基地建設・設備稼働を駆使して<br />
           青い空・雲・雨・湖・緑の森が息づく生命の星へとテラフォーミングせよ。
         </p>
 
@@ -391,25 +401,49 @@
           </div>
         </div>
 
-        <div class="title-save-box">
-          <div class="section-label">💾 セーブデータ（ワールド選択・新規作成）</div>
-          <div class="title-save-list" id="title-save-list"></div>
-          <div class="save-create-row" style="margin-bottom:0;">
-            <input id="title-new-world-name" type="text" maxlength="20" placeholder="新しいワールド名を入力..." />
-            <button class="mini-btn" id="btn-title-create-world" type="button">➕ 新規作成</button>
-          </div>
-        </div>
-
         <div class="title-actions">
-          <button id="btn-start" class="primary-btn">🚀 選択中のワールドへ降下する</button>
+          <button id="btn-play-menu" class="primary-btn">▶ プレイ</button>
           <div class="title-sub-row">
             <button id="btn-title-refresh" class="secondary-btn" type="button">🔄 最新版に更新</button>
             <a href="rpg.html" class="secondary-link">⚔️ RPGモード</a>
           </div>
-          <div class="title-version" id="title-version">BUILD v4.6.2 — 複数セーブデータ管理＆マイクラ準拠操作</div>
+          <div class="title-version" id="title-version">BUILD v4.7.0 — ワールド選択＆空中建築・すっきりHUD</div>
         </div>
       </div>
     </main>
+
+    <!-- セーブデータ選択画面（タイトル → プレイ） -->
+    <section id="world-select-screen" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">💾 セーブデータを選択</h2>
+          <button class="mini-btn o2-craft-btn" id="btn-goto-create" type="button">➕ 新規作成</button>
+        </div>
+        <div class="save-list" id="title-save-list"></div>
+        <div class="bp-footer">
+          <span class="bp-hint">💡 遊びたいセーブデータの「▶ プレイ」を押すか、「➕ 新規作成」で新しい世界を作れます</span>
+          <button class="secondary-btn bp-close-btn" id="btn-back-title" type="button">← タイトルへ戻る</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 新規ワールド作成画面（新規作成 → やりたい世界を選ぶ → プレイ） -->
+    <section id="world-create-screen" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">🪐 新しい世界を作成</h2>
+        </div>
+        <div class="save-create-row">
+          <input id="create-world-name" type="text" maxlength="20" placeholder="ワールド名（例: 新天地プライム）" />
+        </div>
+        <div class="section-label" style="text-align:left;">やりたい世界（惑星タイプ）を選ぶ</div>
+        <div class="bp-grid" id="world-preset-grid"></div>
+        <div class="bp-footer">
+          <button class="secondary-btn bp-close-btn" id="btn-back-select" type="button">← セーブ一覧へ戻る</button>
+          <button class="primary-btn bp-close-btn" id="btn-confirm-create-play" type="button">🚀 この世界でプレイ</button>
+        </div>
+      </div>
+    </section>
 
     <!-- テラフォーミング完了祝福モーダル -->
     <div id="victory-modal" class="overlay hidden">
@@ -425,7 +459,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/crafter.js?v=462"></script>
+  <script type="module" src="js/crafter.js?v=470"></script>
   <script src="js/melosync-tracker.js" data-melosync-game-id="axolotl-big-adventure" data-melosync-game-name="Axolotl Big Adventure" defer></script>
 </body>
 </html>

@@ -1,13 +1,21 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=462';
-import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=462';
+import { Axolotl3D } from './axolotl3d.js?v=470';
+import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=470';
 
 export { RESOURCE_DEFS, BUILDINGS };
 
 export const PLANET_RADIUS = 420;
 export const GRID_SIZE = 4.0;
-export const MIN_WATER_LEVEL = -6.5;
-export const MAX_WATER_LEVEL = -0.8; // 水位の上限を Y = -0.8m に完全固定（湖は深さ6mで満水、陸地や拠点は水没しない！）
+export const MIN_WATER_LEVEL = -6.8;
+export const MAX_WATER_LEVEL = -2.4; // 水位の上限を Y = -2.4m に低め固定（岸辺・低地・拠点が広く安全に使える！）
+
+let currentWorldType = 'prime';
+export function setWorldType(type) {
+  currentWorldType = type || 'prime';
+}
+export function getWorldType() {
+  return currentWorldType;
+}
 
 export function getBiomeName(x, z) {
   const dist = Math.hypot(x, z);
@@ -239,7 +247,7 @@ export function getTerrainY(x, z) {
   // 外周の壮大な山脈（半径295m以降）
   const outerMountains = Math.max(0, (dist - 295) * 0.3);
 
-  return (
+  let h =
     -0.6 +
     centerIsland +
     basinRing +
@@ -253,8 +261,19 @@ export function getTerrainY(x, z) {
     ameCanyon +
     gravChasm +
     dunes +
-    outerMountains
-  );
+    outerMountains;
+
+  // ワールドプリセットごとの地形特性（中央着陸島 r<22 は安全に維持）
+  const presetBlend = Math.min(1, Math.max(0, (dist - 22) / 35));
+  if (currentWorldType === 'archipelago') {
+    h -= 3.2 * presetBlend;
+    h += Math.sin(x * 0.045) * Math.sin(z * 0.045) * 6.5 * presetBlend;
+  } else if (currentWorldType === 'canyon') {
+    h += Math.abs(Math.sin(x * 0.032 + z * 0.02)) * 9.5 * presetBlend - 2.0 * presetBlend;
+  } else if (currentWorldType === 'glacier') {
+    h += Math.cos(x * 0.028) * Math.cos(z * 0.028) * 5.0 * presetBlend;
+  }
+  return h;
 }
 
 // === リアルな3D資源クラスター造形（原作の全10種鉱石＆結晶） ===
@@ -1612,6 +1631,15 @@ export class PlanetWorld3D {
       const bGrav = Math.exp(-((x + 215) ** 2 + (z - 5) ** 2) / 2800);
       if (bGrav > 0.04) tmp.lerp(cGrav, Math.min(1, bGrav * 1.0));
 
+      // ワールドプリセット固有の色調アレンジ
+      if (currentWorldType === 'glacier') {
+        tmp.lerp(cGlacier, 0.55 * (1 - greenT * 0.5));
+      } else if (currentWorldType === 'canyon') {
+        tmp.lerp(cIridium, 0.35 * (1 - greenT * 0.4));
+      } else if (currentWorldType === 'archipelago') {
+        tmp.lerp(cDune, 0.3 * (1 - greenT * 0.5));
+      }
+
       // 急斜面は露岩色へブレンド
       if (slope > 0.16) {
         tmp.lerp(cRock, Math.min(0.85, (slope - 0.16) * 2.8));
@@ -2422,7 +2450,7 @@ export class PlanetWorld3D {
     }
 
     // STAGE 11 Fish (24000〜)：湖の中を魚群が泳ぐ！
-    const showFish = tVal >= 24000 && this.waterLevel > -2.5;
+    const showFish = tVal >= 24000 && this.waterLevel > -3.8;
     for (const f of this.fishList) {
       f.group.visible = showFish;
       if (!showFish) continue;
@@ -2438,7 +2466,7 @@ export class PlanetWorld3D {
     }
 
     // STAGE 12 Amphibians (35000〜)：蓮の葉＆蓮の花が湖面に浮かぶ！
-    const showLotus = tVal >= 35000 && this.waterLevel > -2.5;
+    const showLotus = tVal >= 35000 && this.waterLevel > -3.8;
     for (const l of this.lotusPads) {
       l.group.visible = showLotus;
       if (showLotus) {

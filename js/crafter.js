@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=462';
-import { PhysicsWorld } from './physics.js?v=462';
+import { SoundManager } from './sound.js?v=470';
+import { PhysicsWorld } from './physics.js?v=470';
 import {
   GAME_VERSION,
+  WORLD_PRESETS,
   RESOURCE_DEFS,
   ORE_KEYS,
   CONSUMABLE_KEYS,
@@ -18,29 +19,47 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=462';
+} from './game-data.js?v=470';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
   GRID_SIZE,
   getTerrainY,
   getBiomeName,
+  setWorldType,
+  getWorldType,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=462';
-import { OnlineManager } from './online.js?v=462';
+} from './planet-world.js?v=470';
+import { OnlineManager } from './online.js?v=470';
 
 const LEGACY_SAVE_KEY = 'axolotl_planet_crafter_v3';
 const SAVE_INDEX_KEY = 'axolotl_planet_worlds_v1';
 const ACTIVE_SLOT_KEY = 'axolotl_planet_active_slot_v1';
 const SLOT_PREFIX = 'axolotl_planet_slot_';
 
+// ワールド生成前に選択中セーブの惑星タイプを反映
+(() => {
+  try {
+    const idxRaw = localStorage.getItem(SAVE_INDEX_KEY);
+    const active = localStorage.getItem(ACTIVE_SLOT_KEY);
+    if (idxRaw) {
+      const arr = JSON.parse(idxRaw);
+      const found = Array.isArray(arr) ? arr.find((w) => w.id === active) || arr[0] : null;
+      if (found && found.worldType) setWorldType(found.worldType);
+    }
+  } catch {}
+})();
+
 // === DOM ===
 const container = document.getElementById('canvas-container');
 const underwaterTint = document.getElementById('underwater-tint');
 const crosshair = document.getElementById('crosshair');
 const titleScreen = document.getElementById('title-screen');
+const worldSelectScreen = document.getElementById('world-select-screen');
+const worldCreateScreen = document.getElementById('world-create-screen');
 const hud = document.getElementById('hud');
+const pauseModal = document.getElementById('pause-modal');
 const onlineModal = document.getElementById('online-modal');
 const commsModal = document.getElementById('comms-modal');
 const blueprintModal = document.getElementById('blueprint-modal');
@@ -53,23 +72,30 @@ const rocketModal = document.getElementById('rocket-modal');
 const helpModal = document.getElementById('help-modal');
 const victoryModal = document.getElementById('victory-modal');
 
-const btnSaves = document.getElementById('btn-saves');
-const btnInventory = document.getElementById('btn-inventory');
-const btnCrafter = document.getElementById('btn-crafter');
-const btnBlueprint = document.getElementById('btn-blueprint');
-const btnDeconstruct = document.getElementById('btn-deconstruct');
-const btnLight = document.getElementById('btn-light');
+const btnMenu = document.getElementById('btn-menu');
 const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 複数セーブデータ管理＆マイクラ準拠操作`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — ワールド選択＆空中建築・すっきりHUD`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
-const btnOnline = document.getElementById('btn-online');
-const btnComms = document.getElementById('btn-comms');
-const btnHelp = document.getElementById('btn-help');
-const btnSound = document.getElementById('btn-sound');
-const btnStart = document.getElementById('btn-start');
+const btnPlayMenu = document.getElementById('btn-play-menu');
+const btnGotoCreate = document.getElementById('btn-goto-create');
+const btnBackTitle = document.getElementById('btn-back-title');
+const createWorldNameInput = document.getElementById('create-world-name');
+const worldPresetGrid = document.getElementById('world-preset-grid');
+const btnBackSelect = document.getElementById('btn-back-select');
+const btnConfirmCreatePlay = document.getElementById('btn-confirm-create-play');
+
+const btnPauseSaves = document.getElementById('btn-pause-saves');
+const btnPauseOnline = document.getElementById('btn-pause-online');
+const btnPauseComms = document.getElementById('btn-pause-comms');
+const btnPauseHelp = document.getElementById('btn-pause-help');
+const btnPauseLight = document.getElementById('btn-pause-light');
+const btnPauseSound = document.getElementById('btn-pause-sound');
+const btnPauseResume = document.getElementById('btn-pause-resume');
+const btnExitWorld = document.getElementById('btn-exit-world');
+
 const btnCloseOnline = document.getElementById('btn-close-online');
 const btnCloseComms = document.getElementById('btn-close-comms');
 const btnCloseBlueprint = document.getElementById('btn-close-blueprint');
@@ -87,8 +113,6 @@ const btnExportSave = document.getElementById('btn-export-save');
 const importSaveInput = document.getElementById('import-save-input');
 const btnImportSave = document.getElementById('btn-import-save');
 const titleSaveListEl = document.getElementById('title-save-list');
-const titleNewWorldNameInput = document.getElementById('title-new-world-name');
-const btnTitleCreateWorld = document.getElementById('btn-title-create-world');
 const rocketGrid = document.getElementById('rocket-grid');
 const rocketModalMult = document.getElementById('rocket-modal-mult');
 const btnCraftO2 = document.getElementById('btn-craft-o2');
@@ -607,7 +631,6 @@ function pushComm(title, body, notify = true) {
     .map((c) => `<div class="comm-entry"><div class="comm-head">${c.title}</div><div class="comm-body">${c.body}</div></div>`)
     .join('');
   if (notify) {
-    btnComms.classList.add('unread');
     showToast(`📡 通信受信: ${title}`, '#ffd166');
   }
 }
@@ -641,7 +664,6 @@ function fireLaser(targetPos, colorHex = 0x5ce1e6) {
 function toggleFlashlight() {
   flashlightOn = !flashlightOn;
   flashlight.intensity = flashlightOn ? 4.4 : 0;
-  btnLight.classList.toggle('active-mode', flashlightOn);
   sound.playPickup();
   showToast(`🔦 フラッシュライト: ${flashlightOn ? 'ON' : 'OFF'}`, '#ffd166');
 }
@@ -719,7 +741,6 @@ function useMicrochip() {
 function setDeconstructMode(active) {
   deconstructMode = active;
   if (active && selectedBuildId) selectBuild(null);
-  btnDeconstruct.classList.toggle('active-mode', active);
   deconstructBanner.classList.toggle('hidden', !active);
   crosshair.classList.toggle('deconstruct', active);
   if (active) showToast('🔨 解体モード ON（設備を狙って左クリックで資源100%返却）', '#ff9a76');
@@ -743,6 +764,7 @@ function refundCost(cost) {
 
 // === モーダル管理 ===
 function closeAllModals() {
+  pauseModal.classList.add('hidden');
   onlineModal.classList.add('hidden');
   commsModal.classList.add('hidden');
   blueprintModal.classList.add('hidden');
@@ -1128,7 +1150,6 @@ function selectBuild(id) {
   }
   if (id && deconstructMode) {
     deconstructMode = false;
-    btnDeconstruct.classList.remove('active-mode');
     deconstructBanner.classList.add('hidden');
     crosshair.classList.remove('deconstruct');
   }
@@ -1531,13 +1552,56 @@ function loadGame() {
   }
 }
 
-function createNewSaveWorld(rawName) {
+let selectedNewWorldType = 'prime';
+
+function renderWorldPresetGrid() {
+  if (!worldPresetGrid) return;
+  worldPresetGrid.innerHTML = '';
+  for (const wp of WORLD_PRESETS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `bp-item${selectedNewWorldType === wp.id ? ' selected' : ''}`;
+    btn.innerHTML = `
+      <div class="bp-item-top">
+        <span class="bp-item-title">${wp.icon} ${wp.name}</span>
+      </div>
+      <div class="bp-item-desc">${wp.desc}</div>
+    `;
+    btn.addEventListener('click', () => {
+      selectedNewWorldType = wp.id;
+      renderWorldPresetGrid();
+    });
+    worldPresetGrid.appendChild(btn);
+  }
+}
+
+function playWorldSlot(id, skipLock = false) {
+  const meta = saveWorlds.find((w) => w.id === id) || saveWorlds[0];
+  if (!meta) return;
+  if (gameState === 'playing' || gameState === 'modal') saveGame();
+  activeSlotId = meta.id;
+  writeSaveIndex();
+  const targetType = meta.worldType || 'prime';
+  // 惑星タイプが異なる、またはプレイ中からのワールド切替時はリロードして地形を完全再構築し即開始！
+  if (targetType !== getWorldType() || gameState !== 'title') {
+    try { sessionStorage.setItem('axolotl_autostart_slot', meta.id); } catch {}
+    window.location.reload();
+    return;
+  }
+  worldSelectScreen.classList.add('hidden');
+  worldCreateScreen.classList.add('hidden');
+  startGameSession(skipLock);
+  try { online.resumeSavedSession(); } catch {}
+}
+
+function createNewSaveWorld(rawName, worldType = 'prime', autoPlay = false) {
   const name = (rawName || '').trim() || `惑星プライム #${saveWorlds.length + 1}`;
   const id = `world_${Date.now()}`;
-  saveWorlds.unshift({ id, name, ti: 0, stageIdx: 0, bCount: 0, updatedAt: Date.now() });
+  saveWorlds.unshift({ id, name, worldType, ti: 0, stageIdx: 0, bCount: 0, updatedAt: Date.now() });
   activeSlotId = id;
   writeSaveIndex();
-  if (gameState === 'playing' || gameState === 'modal') {
+  if (autoPlay || gameState === 'playing' || gameState === 'modal') {
+    try { sessionStorage.setItem('axolotl_autostart_slot', id); } catch {}
     window.location.reload();
   } else {
     renderSaveLists();
@@ -1545,15 +1609,7 @@ function createNewSaveWorld(rawName) {
 }
 
 function switchToSaveWorld(id) {
-  if (id === activeSlotId && gameState !== 'title') return;
-  if (gameState === 'playing' || gameState === 'modal') saveGame();
-  activeSlotId = id;
-  writeSaveIndex();
-  if (gameState === 'playing' || gameState === 'modal') {
-    window.location.reload();
-  } else {
-    renderSaveLists();
-  }
+  playWorldSlot(id, true);
 }
 
 function deleteSaveWorld(id) {
@@ -1580,27 +1636,27 @@ function renderSaveLists() {
     el.innerHTML = '';
     for (const w of saveWorlds) {
       const isAct = w.id === activeSlotId;
+      const preset = WORLD_PRESETS.find((p) => p.id === (w.worldType || 'prime')) || WORLD_PRESETS[0];
       const row = document.createElement('div');
       row.className = `save-slot-row${isAct ? ' active' : ''}`;
       const dtStr = w.updatedAt ? new Date(w.updatedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
       row.innerHTML = `
         <div class="save-slot-info">
-          <span class="save-slot-name">${isAct ? '▶ ' : ''}${w.name}</span>
-          <span class="save-slot-meta">STAGE ${w.stageIdx || 0} / ${formatTi(w.ti || 0)} / 設備${w.bCount || 0}個${dtStr ? ` (${dtStr})` : ''}</span>
+          <span class="save-slot-name">${preset.icon} ${w.name}</span>
+          <span class="save-slot-meta">${preset.name.split('（')[0]} / STAGE ${w.stageIdx || 0} / ${formatTi(w.ti || 0)} / 設備${w.bCount || 0}個${dtStr ? ` (${dtStr})` : ''}</span>
         </div>
         <div class="save-slot-btns">
-          ${inGame && !isAct ? '<button type="button" class="mini-btn switch-btn">切替</button>' : ''}
+          ${!inGame ? '<button type="button" class="mini-btn play-slot-btn" style="border-color:rgba(249,115,22,0.7);background:rgba(249,115,22,0.28);">▶ プレイ</button>' : (!isAct ? '<button type="button" class="mini-btn switch-btn">切替</button>' : '')}
           ${saveWorlds.length > 1 ? '<button type="button" class="mini-btn del-btn" style="border-color:rgba(251,113,133,0.5);color:#fecdd3;">削除</button>' : ''}
         </div>
       `;
-      row.addEventListener('click', (e) => {
-        if (e.target.closest('button')) return;
-        if (!inGame) {
-          activeSlotId = w.id;
-          writeSaveIndex();
-          renderSaveLists();
-        }
-      });
+      const playBtn = row.querySelector('.play-slot-btn');
+      if (playBtn) {
+        playBtn.addEventListener('click', () => {
+          try { sound.init(); sound.playCrystal(); } catch {}
+          playWorldSlot(w.id, false);
+        });
+      }
       const sw = row.querySelector('.switch-btn');
       if (sw) sw.addEventListener('click', () => switchToSaveWorld(w.id));
       const del = row.querySelector('.del-btn');
@@ -1614,6 +1670,7 @@ function renderSaveLists() {
 
 initSaveSlots();
 renderSaveLists();
+renderWorldPresetGrid();
 
 // === HUD 更新 ===
 function updateHud() {
@@ -1780,15 +1837,63 @@ document.querySelectorAll('.morph-btn').forEach((btn) => {
   });
 });
 
-btnSound.addEventListener('click', () => {
-  sound.init();
-  btnSound.textContent = sound.toggleMute() ? '🔇' : '🔊';
+// === タイトル → プレイ → セーブ選択 → 新規作成（世界選択）→ プレイ ===
+btnPlayMenu.addEventListener('click', () => {
+  try { sound.init(); sound.playPickup(); } catch {}
+  renderSaveLists();
+  titleScreen.classList.add('hidden');
+  worldSelectScreen.classList.remove('hidden');
 });
-btnSaves.addEventListener('click', () => {
-  sound.init();
-  if (!saveModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
-  else openModal(saveModal, renderSaveLists);
+btnBackTitle.addEventListener('click', () => {
+  worldSelectScreen.classList.add('hidden');
+  titleScreen.classList.remove('hidden');
 });
+btnGotoCreate.addEventListener('click', () => {
+  try { sound.init(); sound.playPickup(); } catch {}
+  createWorldNameInput.value = `惑星プライム #${saveWorlds.length + 1}`;
+  renderWorldPresetGrid();
+  worldSelectScreen.classList.add('hidden');
+  worldCreateScreen.classList.remove('hidden');
+});
+btnBackSelect.addEventListener('click', () => {
+  worldCreateScreen.classList.add('hidden');
+  worldSelectScreen.classList.remove('hidden');
+});
+btnConfirmCreatePlay.addEventListener('click', () => {
+  try { sound.init(); sound.playCrystal(); } catch {}
+  createNewSaveWorld(createWorldNameInput.value, selectedNewWorldType, true);
+});
+
+// === プレイ中ミニマルメニュー（☰）＆ワールド退出 ===
+btnMenu.addEventListener('click', () => {
+  if (gameState === 'title') return;
+  sound.init();
+  if (!pauseModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
+  else openModal(pauseModal);
+});
+btnPauseResume.addEventListener('click', () => { closeAllModals(); requestLock(); });
+btnPauseSaves.addEventListener('click', () => { openModal(saveModal, renderSaveLists); });
+btnPauseOnline.addEventListener('click', () => {
+  online.setProfile(playerNameInput.value, state.morph);
+  openModal(onlineModal);
+});
+btnPauseComms.addEventListener('click', () => { openModal(commsModal); });
+btnPauseHelp.addEventListener('click', () => { openModal(helpModal); });
+btnPauseLight.addEventListener('click', () => { toggleFlashlight(); });
+btnPauseSound.addEventListener('click', () => {
+  sound.init();
+  const muted = sound.toggleMute();
+  btnPauseSound.textContent = muted ? '🔇 サウンド: OFF' : '🔊 サウンド: ON';
+});
+btnExitWorld.addEventListener('click', () => {
+  saveGame();
+  try {
+    sessionStorage.setItem('axolotl_open_select', '1');
+    online.clearSession();
+  } catch {}
+  window.location.reload();
+});
+
 btnCloseSave.addEventListener('click', () => { closeAllModals(); requestLock(); });
 btnManualSave.addEventListener('click', () => {
   saveGame();
@@ -1798,13 +1903,7 @@ btnManualSave.addEventListener('click', () => {
 });
 btnCreateWorld.addEventListener('click', () => {
   saveGame();
-  createNewSaveWorld(newWorldNameInput.value);
-});
-btnTitleCreateWorld.addEventListener('click', () => {
-  sound.init();
-  sound.playPickup();
-  createNewSaveWorld(titleNewWorldNameInput.value);
-  titleNewWorldNameInput.value = '';
+  createNewSaveWorld(newWorldNameInput.value, 'prime', true);
 });
 btnExportSave.addEventListener('click', () => {
   saveGame();
@@ -1824,31 +1923,6 @@ btnImportSave.addEventListener('click', () => {
   } catch {
     showToast('❌ 無効なバックアップコードです', '#ff9ebb');
   }
-});
-btnInventory.addEventListener('click', () => {
-  sound.init();
-  if (!inventoryModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
-  else openModal(inventoryModal, renderInventoryModal);
-});
-btnCrafter.addEventListener('click', () => {
-  sound.init();
-  if (!crafterModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
-  else openModal(crafterModal, renderCrafterModal);
-});
-btnBlueprint.addEventListener('click', () => {
-  sound.init();
-  if (!blueprintModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
-  else openModal(blueprintModal, renderBlueprintModal);
-});
-btnDeconstruct.addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  sound.init();
-  setDeconstructMode(!deconstructMode);
-});
-btnLight.addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  sound.init();
-  toggleFlashlight();
 });
 btnCraftO2.addEventListener('click', () => { sound.init(); useOxygenCapsule(); });
 btnDepositOres.addEventListener('click', () => {
@@ -1883,11 +1957,6 @@ btnCloseComms.addEventListener('click', () => { closeAllModals(); });
 btnCloseHelp.addEventListener('click', () => { closeAllModals(); });
 btnKeepBuilding.addEventListener('click', () => { closeAllModals(); });
 
-btnOnline.addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  online.setProfile(playerNameInput.value, state.morph);
-  openModal(onlineModal);
-});
 btnHostRoom.addEventListener('click', () => {
   online.setProfile(playerNameInput.value, state.morph);
   online.hostRoom();
@@ -1910,15 +1979,6 @@ btnSendChat.addEventListener('click', () => {
 chatInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') { online.sendChat(chatInput.value); chatInput.value = ''; }
 });
-btnComms.addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  btnComms.classList.remove('unread');
-  openModal(commsModal);
-});
-btnHelp.addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  openModal(helpModal);
-});
 btnResetSave.addEventListener('click', () => {
   localStorage.removeItem(SLOT_PREFIX + activeSlotId);
   window.location.reload();
@@ -1931,42 +1991,37 @@ function startGameSession(skipLock = false) {
 
   gameState = 'playing';
   titleScreen.classList.add('hidden');
+  worldSelectScreen.classList.add('hidden');
+  worldCreateScreen.classList.add('hidden');
   hud.classList.remove('hidden');
   crosshair.classList.remove('hidden');
   handGroup.visible = true;
-  btnSaves.classList.remove('hidden');
-  btnInventory.classList.remove('hidden');
-  btnCrafter.classList.remove('hidden');
-  btnBlueprint.classList.remove('hidden');
-  btnDeconstruct.classList.remove('hidden');
-  btnLight.classList.remove('hidden');
-  btnOnline.classList.remove('hidden');
-  btnComms.classList.remove('hidden');
-  btnHelp.classList.remove('hidden');
+  btnMenu.classList.remove('hidden');
   renderBuildBar();
   updateHud();
   if (!skipLock) requestLock();
 }
 
-btnStart.addEventListener('click', () => {
-  try {
-    sound.init();
-    sound.playCrystal();
-  } catch {}
-  startGameSession(false);
-  try {
-    online.resumeSavedSession();
-  } catch {}
-});
-
-// 更新(🔄)やリロード後にアクティブなオンライン部屋があれば自動でゲーム復帰＆同ルーム再接続！
+// 起動時の自動遷移（新規作成/切替直後・オンライン自動復帰・退出後のセーブ選択画面）
+const autoStartSlot = sessionStorage.getItem('axolotl_autostart_slot');
+const openSelectAfterExit = sessionStorage.getItem('axolotl_open_select');
 const savedOnlineSession = OnlineManager.getSavedSession();
-if (savedOnlineSession) {
+if (autoStartSlot) {
+  sessionStorage.removeItem('axolotl_autostart_slot');
+  activeSlotId = autoStartSlot;
+  writeSaveIndex();
+  startGameSession(true);
+} else if (savedOnlineSession) {
   playerNameInput.value = savedOnlineSession.name || '開拓隊員';
   state.morph = savedOnlineSession.morph || state.morph;
   startGameSession(true);
   online.resumeSavedSession();
   showToast(`🌐 ルーム ${savedOnlineSession.roomCode} を維持して自動復帰しました！`, '#7ef2c9');
+} else if (openSelectAfterExit) {
+  sessionStorage.removeItem('axolotl_open_select');
+  renderSaveLists();
+  titleScreen.classList.add('hidden');
+  worldSelectScreen.classList.remove('hidden');
 }
 
 // === キーボード＆マウス入力（マイクラ準拠操作！） ===
@@ -2397,14 +2452,20 @@ function animate() {
       aimRing.visible = false;
       const def = BUILDINGS.find((b) => b.id === selectedBuildId);
       const hits = raycaster.intersectObjects(world.buildableSurfaces, true);
-      if (hits.length > 0 && hits[0].distance < 26) {
+      const isMidairAim = hits.length === 0 || hits[0].distance >= 26;
+      if (!isMidairAim) {
         ghostPos.copy(hits[0].point);
       } else {
+        // 空中建築対応！空や水平方向を狙えば、空中そのままの位置（カメラ前方7.5m）に足場や建物を設置できる！
         const look = new THREE.Vector3();
         camera.getWorldDirection(look);
-        const gx = player.pos.x + look.x * 8.0;
-        const gz = player.pos.z + look.z * 8.0;
-        ghostPos.set(gx, getTerrainY(gx, gz), gz);
+        ghostPos.copy(camera.position).addScaledVector(look, 7.5);
+        if (gridSnapEnabled) {
+          ghostPos.y = Math.round(ghostPos.y);
+        }
+        // 地面に埋まらないように下限だけ地形に合わせる
+        const minGround = getTerrainY(ghostPos.x, ghostPos.z);
+        if (ghostPos.y < minGround) ghostPos.y = minGround;
       }
       if (gridSnapEnabled && def && def.snapGrid) {
         ghostPos.x = Math.round(ghostPos.x / GRID_SIZE) * GRID_SIZE;
@@ -2414,7 +2475,7 @@ function animate() {
         for (const pb of world.placedBuildings) {
           if (!pb.def.isSurface) continue;
           const distXZ = Math.hypot(pb.pos.x - ghostPos.x, pb.pos.z - ghostPos.z);
-          if (distXZ <= GRID_SIZE * 1.15 && distXZ > 0.5) {
+          if (distXZ <= GRID_SIZE * 1.15 && distXZ > 0.5 && Math.abs(pb.pos.y - ghostPos.y) < 3.5) {
             const pbIsHab = pb.typeId === 'habitat' || pb.typeId === 'glass_habitat';
             if (isHab && pbIsHab) { snappedY = pb.pos.y; break; }
             if (def.id === 'foundation' && pb.typeId === 'foundation') { snappedY = pb.pos.y; break; }
@@ -2426,8 +2487,8 @@ function animate() {
             (pb) => pb.def.isSurface && Math.hypot(pb.pos.x - ghostPos.x, pb.pos.z - ghostPos.z) < 0.5
           );
           if (!belowSameXZ) ghostPos.y = snappedY;
-        } else if (hits.length === 0 || hits[0].object === world.terrainMesh) {
-          ghostPos.y = Math.max(getTerrainY(ghostPos.x, ghostPos.z), world.waterLevel + 0.4);
+        } else if (!isMidairAim && hits[0].object === world.terrainMesh) {
+          ghostPos.y = Math.max(getTerrainY(ghostPos.x, ghostPos.z), world.waterLevel + 0.35);
         }
       }
       ghostMesh.position.copy(ghostPos);

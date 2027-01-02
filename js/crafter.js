@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=470';
-import { PhysicsWorld } from './physics.js?v=470';
+import { SoundManager } from './sound.js?v=471';
+import { PhysicsWorld } from './physics.js?v=471';
 import {
   GAME_VERSION,
   WORLD_PRESETS,
@@ -19,7 +19,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=470';
+} from './game-data.js?v=471';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -30,8 +30,8 @@ import {
   getWorldType,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=470';
-import { OnlineManager } from './online.js?v=470';
+} from './planet-world.js?v=471';
+import { OnlineManager } from './online.js?v=471';
 
 const LEGACY_SAVE_KEY = 'axolotl_planet_crafter_v3';
 const SAVE_INDEX_KEY = 'axolotl_planet_worlds_v1';
@@ -548,9 +548,10 @@ function forceRefreshGame() {
     window.location.href = url.toString();
   }, 120);
 }
+let isExitingWorld = false;
 window.addEventListener('beforeunload', () => {
-  saveGame();
-  online.prepareForReload();
+  if (gameState !== 'title') saveGame();
+  if (!isExitingWorld) online.prepareForReload();
 });
 btnRefresh.addEventListener('click', forceRefreshGame);
 btnTitleRefresh.addEventListener('click', forceRefreshGame);
@@ -1886,10 +1887,12 @@ btnPauseSound.addEventListener('click', () => {
   btnPauseSound.textContent = muted ? '🔇 サウンド: OFF' : '🔊 サウンド: ON';
 });
 btnExitWorld.addEventListener('click', () => {
+  isExitingWorld = true;
   saveGame();
   try {
+    online.leaveRoom();
+    sessionStorage.removeItem('axolotl_autostart_slot');
     sessionStorage.setItem('axolotl_open_select', '1');
-    online.clearSession();
   } catch {}
   window.location.reload();
 });
@@ -2002,11 +2005,16 @@ function startGameSession(skipLock = false) {
   if (!skipLock) requestLock();
 }
 
-// 起動時の自動遷移（新規作成/切替直後・オンライン自動復帰・退出後のセーブ選択画面）
+// 起動時の自動遷移（退出後のセーブ選択画面を最優先 → 新規作成/切替直後 → オンライン自動復帰）
 const autoStartSlot = sessionStorage.getItem('axolotl_autostart_slot');
 const openSelectAfterExit = sessionStorage.getItem('axolotl_open_select');
 const savedOnlineSession = OnlineManager.getSavedSession();
-if (autoStartSlot) {
+if (openSelectAfterExit) {
+  sessionStorage.removeItem('axolotl_open_select');
+  renderSaveLists();
+  titleScreen.classList.add('hidden');
+  worldSelectScreen.classList.remove('hidden');
+} else if (autoStartSlot) {
   sessionStorage.removeItem('axolotl_autostart_slot');
   activeSlotId = autoStartSlot;
   writeSaveIndex();
@@ -2017,11 +2025,6 @@ if (autoStartSlot) {
   startGameSession(true);
   online.resumeSavedSession();
   showToast(`🌐 ルーム ${savedOnlineSession.roomCode} を維持して自動復帰しました！`, '#7ef2c9');
-} else if (openSelectAfterExit) {
-  sessionStorage.removeItem('axolotl_open_select');
-  renderSaveLists();
-  titleScreen.classList.add('hidden');
-  worldSelectScreen.classList.remove('hidden');
 }
 
 // === キーボード＆マウス入力（マイクラ準拠操作！） ===

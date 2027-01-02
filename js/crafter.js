@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=460';
-import { PhysicsWorld } from './physics.js?v=460';
+import { SoundManager } from './sound.js?v=461';
+import { PhysicsWorld } from './physics.js?v=461';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=460';
+} from './game-data.js?v=461';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=460';
-import { OnlineManager } from './online.js?v=460';
+} from './planet-world.js?v=461';
+import { OnlineManager } from './online.js?v=461';
 
 const LEGACY_SAVE_KEY = 'axolotl_planet_crafter_v3';
 const SAVE_INDEX_KEY = 'axolotl_planet_worlds_v1';
@@ -2172,7 +2172,7 @@ function animate() {
   const ti = getTi();
   const progress = Math.min(1, ti / 80000);
   const eyeY = player.pos.y + 1.45;
-  const isEyeUnderwater = gameState === 'playing' && eyeY < world.waterLevel;
+  const isEyeUnderwater = gameState !== 'title' && eyeY < world.waterLevel;
 
   world.update(dt, ti, isEyeUnderwater);
   if (typeof world.dayFactor === 'number') {
@@ -2187,7 +2187,9 @@ function animate() {
     return;
   }
 
-  if (gameState === 'playing') {
+  // ロッカー・インベントリ・クラフト等の画面を開いている間も、後ろの世界・物理・オンライン・テラフォーミングはリアルタイムで動き続ける！
+  if (gameState === 'playing' || gameState === 'modal') {
+    const canControl = gameState === 'playing';
     // 1. テラフォーミング数値の自動増加
     const rates = getTotalRates();
     state.metrics.heat += rates.heat * dt;
@@ -2229,12 +2231,12 @@ function animate() {
       triggerMeteorEvent(2);
     }
 
-    // 2. マイクラ式移動（Ctrl/W2回ダッシュ・Shiftしゃがみ/下降・Space2回でクリエイティブ式飛行！）
+    // 2. マイクラ式移動（モーダル表示中は操作入力のみ停止し、物理と世界は動き続ける）
     player.inWater = player.pos.y + 0.9 < world.waterLevel;
     underwaterTint.classList.toggle('hidden', !isEyeUnderwater);
 
-    const fwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
-    const right = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
+    const fwd = canControl ? (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) : 0;
+    const right = canControl ? (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) : 0;
 
     const fwdDir = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
     const rightDir = new THREE.Vector3(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
@@ -2243,15 +2245,16 @@ function animate() {
 
     const bootMult = GEAR_STATS.boots[state.gear.boots] || 1.0;
     const jetMult = GEAR_STATS.jetpack[state.gear.jetpack] || 0.65;
-    const shiftHeld = keys['ShiftLeft'] || keys['ShiftRight'];
-    const ctrlHeld = keys['ControlLeft'] || keys['ControlRight'];
+    const shiftHeld = canControl && (keys['ShiftLeft'] || keys['ShiftRight']);
+    const ctrlHeld = canControl && (keys['ControlLeft'] || keys['ControlRight']);
+    const spaceHeld = canControl && keys['Space'];
     const sprint = (ctrlHeld || player.isSprinting) && fwd > 0 && !shiftHeld;
 
     if (player.inWater) {
       player.isFlying = false;
       player.isJetpacking = false;
       player.isCrouching = false;
-      const up = (keys['Space'] ? 1 : 0) - (shiftHeld ? 1 : 0);
+      const up = (spaceHeld ? 1 : 0) - (shiftHeld ? 1 : 0);
       const targetVel = new THREE.Vector3(moveDir.x * (sprint ? 16.5 : 13.0) * bootMult, up * 9.0, moveDir.z * (sprint ? 16.5 : 13.0) * bootMult);
       player.vel.lerp(targetVel, Math.min(1, dt * 6.5));
       player.onGround = false;
@@ -2260,7 +2263,7 @@ function animate() {
       player.isJetpacking = true;
       player.isCrouching = false;
       const flySpd = (sprint ? 24.0 : 15.0) * bootMult * Math.max(0.95, jetMult);
-      const up = (keys['Space'] ? 1 : 0) - (shiftHeld ? 1 : 0);
+      const up = (spaceHeld ? 1 : 0) - (shiftHeld ? 1 : 0);
       player.vel.x += (moveDir.x * flySpd - player.vel.x) * Math.min(1, dt * 9);
       player.vel.z += (moveDir.z * flySpd - player.vel.z) * Math.min(1, dt * 9);
       player.vel.y += (up * 11.5 * Math.max(0.9, jetMult) - player.vel.y) * Math.min(1, dt * 9);
@@ -2272,7 +2275,7 @@ function animate() {
       player.vel.x += (moveDir.x * walkSpeed - player.vel.x) * Math.min(1, dt * 11);
       player.vel.z += (moveDir.z * walkSpeed - player.vel.z) * Math.min(1, dt * 11);
 
-      if (keys['Space'] && player.onGround) {
+      if (spaceHeld && player.onGround) {
         player.vel.y = 10.2;
         player.onGround = false;
       } else {
@@ -2497,7 +2500,7 @@ function animate() {
           const pulse = 1 + Math.sin(world.time * 8) * 0.12;
           aimRing.scale.set(pulse, pulse, 1);
 
-          if ((isHoldingLeftMouse || keys['KeyF']) && gatherCooldown <= 0) {
+          if (canControl && (isHoldingLeftMouse || keys['KeyF']) && gatherCooldown <= 0) {
             tryCollectAimed();
             gatherCooldown = 0.18;
           }

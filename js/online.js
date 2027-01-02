@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=460';
+import { Axolotl3D } from './axolotl3d.js?v=461';
 
 const PEER_PREFIX = 'axolotl-planet-v1-';
 const SESSION_KEY = 'axolotl_online_session_v1';

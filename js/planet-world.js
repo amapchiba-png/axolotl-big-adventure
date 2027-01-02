@@ -1,16 +1,19 @@
 import * as THREE from 'three';
 import { Axolotl3D } from './axolotl3d.js';
+import { RESOURCE_DEFS, BUILDINGS } from './game-data.js';
+
+export { RESOURCE_DEFS, BUILDINGS };
 
 export const PLANET_RADIUS = 420;
 export const GRID_SIZE = 4.0;
 
 export function getBiomeName(x, z) {
   const dist = Math.hypot(x, z);
-  if (dist < 78) return '中央：不時着盆地（中央湖エリア）';
+  if (dist < 78) return '着陸地点（中央盆地）';
   if (x >= 0 && z < 0) return '北東：イリジウム渓谷';
-  if (x < 0 && z < 0) return '北西：氷の氷河谷';
-  if (x >= 0 && z >= 0) return '南東：墜落母船の残骸エリア';
-  return '南西：大アーチ峡谷';
+  if (x < 0 && z < 0) return '北西：氷の渓谷・ウラン地帯';
+  if (x >= 0 && z >= 0) return '南東：巨大墜落船の残骸';
+  return '南西：大アーチ・砂の滝';
 }
 
 // === 物理ベース環境反射マップ（金属・ガラス・氷・水面が現実の空と太陽を反射！） ===
@@ -192,95 +195,65 @@ export function getTerrainY(x, z) {
   return -0.6 + centerIsland + basinRing + valleyWaves * farBlend + outerMountains;
 }
 
-export const RESOURCE_DEFS = {
-  ice: { name: '氷塊（水の素）', icon: '❄️', color: 0xb8f8ff },
-  titanium: { name: 'チタン鉱石', icon: '⚙️', color: 0xb8c8d4 },
-  cobalt: { name: 'コバルト酸素鉱', icon: '🫧', color: 0x3b8eff },
-  silicon: { name: 'シリコン結晶', icon: '🧲', color: 0x4b5563 },
-  seed: { name: '胞子カプセル', icon: '🌱', color: 0x52d68a },
-  iridium: { name: 'イリジウム熱核', icon: '💎', color: 0xff4d5a }
-};
-
-// 全14種類のフルラインナップ設備（足場・階段を含む完全再現！）
-export const BUILDINGS = [
-  {
-    id: 'foundation', key: '1', name: '金属足場 (4x4)', icon: '🧱', unlockTi: 0,
-    power: 0, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
-    cost: { titanium: 1 }, snapGrid: true, isSurface: true, desc: '繋げて空中・湖上デッキ建築！'
-  },
-  {
-    id: 'stairs', key: '2', name: '連絡階段', icon: '🪜', unlockTi: 0,
-    power: 0, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
-    cost: { titanium: 1 }, snapGrid: true, desc: '足場・屋根へ歩いて登れる (R回転)'
-  },
-  {
-    id: 'habitat', key: '3', name: '居住モジュール', icon: '🏠', unlockTi: 0,
-    power: -2, rates: { heat: 0.5, oxygen: 1.8, water: 0, biomass: 0 },
-    cost: { titanium: 2, silicon: 1 }, snapGrid: true, isSurface: true, o2Refill: true, desc: '4x4基地 (屋根に建築可・O2回復)'
-  },
-  {
-    id: 'wind', key: '4', name: '風力タービン', icon: '🌀', unlockTi: 0,
-    power: 12, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
-    cost: { titanium: 2 }, desc: '電力 +12 kW'
-  },
-  {
-    id: 'heater', key: '5', name: 'ヒーター T1', icon: '🔥', unlockTi: 0,
-    power: -3, rates: { heat: 3.0, oxygen: 0, water: 0.8, biomass: 0 },
-    cost: { titanium: 2, silicon: 1, ice: 1 }, desc: '熱量 +3.0/s'
-  },
-  {
-    id: 'vegetube', key: '6', name: '酸素発生機', icon: '🫧', unlockTi: 0,
-    power: -4, rates: { heat: 0.3, oxygen: 3.5, water: 0, biomass: 0.4 },
-    cost: { cobalt: 2, titanium: 1, ice: 1 }, o2Refill: true, desc: '酸素 +3.5/s (O2回復)'
-  },
-  {
-    id: 'drill', key: '7', name: '自動採掘ドリル', icon: '⛏️', unlockTi: 40,
-    power: -5, rates: { heat: 2.2, oxygen: 0.8, water: 0.5, biomass: 0 },
-    cost: { titanium: 2, silicon: 1, cobalt: 1 }, minesResource: true, desc: '熱+2.2/s＆自動採掘'
-  },
-  {
-    id: 'solar', key: '8', name: 'ソーラーパネル', icon: '☀️', unlockTi: 100,
-    power: 28, rates: { heat: 0, oxygen: 0, water: 0, biomass: 0 },
-    cost: { silicon: 2, titanium: 2, cobalt: 1 }, desc: '電力 +28 kW'
-  },
-  {
-    id: 'condenser', key: '9', name: '大気凝縮機', icon: '💧', unlockTi: 180,
-    power: -7, rates: { heat: 0.8, oxygen: 1.0, water: 5.8, biomass: 0.6 },
-    cost: { ice: 3, titanium: 2, silicon: 1 }, desc: '水量 +5.8/s（湖を形成）'
-  },
-  {
-    id: 'spreader', key: '0', name: '水草スプレッダー', icon: '🌿', unlockTi: 360,
-    power: -8, rates: { heat: 0.8, oxygen: 4.0, water: 2.2, biomass: 8.5 },
-    cost: { seed: 2, ice: 2, titanium: 2 }, desc: '生態系 +8.5/s（緑化）'
-  },
-  {
-    id: 'reactor', key: '-', name: '核融合炉', icon: '⚛️', unlockTi: 620,
-    power: 85, rates: { heat: 4.5, oxygen: 0, water: 0, biomass: 0 },
-    cost: { iridium: 2, titanium: 3, silicon: 2 }, desc: '大電力 +85 kW・熱+4.5/s'
-  },
-  {
-    id: 'biodome', key: '=', name: 'ウーパー保護ドーム', icon: '🏡', unlockTi: 900,
-    power: -14, rates: { heat: 2.0, oxygen: 8.5, water: 5.0, biomass: 16.0 },
-    cost: { titanium: 3, ice: 3, seed: 2, silicon: 2 }, o2Refill: true, spawnsFriend: true, desc: '生態系 +16/s (仲間移住)'
-  },
-  {
-    id: 'rocket', key: '[', name: 'ロケット発射台', icon: '🚀', unlockTi: 1350,
-    power: -18, rates: { heat: 9.0, oxygen: 9.0, water: 9.0, biomass: 9.0 },
-    cost: { titanium: 4, iridium: 2, silicon: 2, cobalt: 2 }, desc: '全指標 +9.0/s（衛星展開）'
-  },
-  {
-    id: 'optimizer', key: ']', name: '惑星オプティマイザー', icon: '📡', unlockTi: 1850,
-    power: -24, rates: { heat: 14.0, oxygen: 14.0, water: 14.0, biomass: 18.0 },
-    cost: { iridium: 3, ice: 3, seed: 3, titanium: 4 }, o2Refill: true, spawnsFriend: true, desc: '最終装置 全指標超ブースト'
-  }
-];
-
-// === リアルな3D資源クラスター造形 ===
+// === リアルな3D資源クラスター造形（原作の全10種鉱石＆結晶） ===
 export function createRealisticResourceMesh(type) {
   const g = new THREE.Group();
-  const def = RESOURCE_DEFS[type];
 
-  if (type === 'ice') {
+  if (type === 'iron') {
+    // 鉄鉱石（暗い鉄灰色の多面塊）
+    const mat = new THREE.MeshStandardMaterial({ color: 0x6c757d, roughness: 0.55, metalness: 0.65 });
+    const main = new THREE.Mesh(new THREE.DodecahedronGeometry(0.46, 0), mat);
+    main.scale.set(1.15, 0.78, 1.0);
+    main.position.y = 0.3;
+    g.add(main);
+    const sub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), mat);
+    sub.position.set(0.32, 0.22, 0.18);
+    g.add(sub);
+  } else if (type === 'magnesium') {
+    // マグネシウム（白銀色にきらめく結晶粒塊）
+    const mat = new THREE.MeshStandardMaterial({ color: 0xf4ead8, emissive: 0x8a7d5c, emissiveIntensity: 0.28, roughness: 0.28, metalness: 0.75 });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const chunk = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), mat);
+      chunk.position.set(Math.cos(a) * 0.22, 0.28 + (i % 2) * 0.1, Math.sin(a) * 0.22);
+      chunk.rotation.set(i, a, 0.3);
+      g.add(chunk);
+    }
+  } else if (type === 'aluminum') {
+    // アルミニウム（鋭く銀色に輝く金属柱クラスター）
+    const mat = new THREE.MeshStandardMaterial({ color: 0xe8f1f8, emissive: 0x5c7c99, emissiveIntensity: 0.25, roughness: 0.15, metalness: 0.92 });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.65 + (i % 2) * 0.25, 0.18), mat);
+      bar.position.set(Math.cos(a) * 0.2, 0.4, Math.sin(a) * 0.2);
+      bar.rotation.set(Math.sin(a) * 0.28, a, Math.cos(a) * 0.28);
+      g.add(bar);
+    }
+  } else if (type === 'superAlloy') {
+    // 超合金（黄金＋メタリックの精密インゴット結晶）
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xfbbf24, emissive: 0xd97706, emissiveIntensity: 0.45, roughness: 0.14, metalness: 0.92
+    });
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), mat);
+    core.position.y = 0.42;
+    g.add(core);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.06, 6, 16), mat);
+    ring.position.y = 0.42;
+    ring.rotation.x = Math.PI / 3;
+    g.add(ring);
+  } else if (type === 'uranium') {
+    // ウラン（緑色に強く発光する放射性結晶クラスター）
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x52ff6e, emissive: 0x1ee642, emissiveIntensity: 0.95, roughness: 0.18, metalness: 0.35
+    });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.72 + (i % 2) * 0.28, 6), mat);
+      rod.position.set(Math.cos(a) * 0.22, 0.44, Math.sin(a) * 0.22);
+      rod.rotation.set(Math.sin(a) * 0.32, a, Math.cos(a) * 0.32);
+      g.add(rod);
+    }
+  } else if (type === 'ice') {
     // 透き通る氷柱クラスター
     const mat = new THREE.MeshPhysicalMaterial({
       color: 0xd8fbff,
@@ -450,53 +423,205 @@ export function createBuildingMesh(typeId, isGhost = false) {
     }
     g.add(rotor);
     animParts.push({ obj: rotor, axis: 'z', speed: 4.2 });
-  } else if (typeId === 'heater') {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.6, 12), mkMat(0x3f4a54));
-    base.position.y = 0.3; g.add(base);
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.2, 14), mkMat(0xff7b3a, { emissive: 0xff3b00, emissiveIntensity: 0.95 }));
-    core.position.y = 1.6; g.add(core);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.5, 0.55), mkMat(0x64748b, { map: METAL_TEX }));
-      fin.position.set(Math.cos(a) * 0.85, 1.65, Math.sin(a) * 0.85);
+  } else if (typeId === 'heater' || typeId === 'heater_t2' || typeId === 'heater_t3') {
+    const tier = typeId === 'heater_t3' ? 3 : typeId === 'heater_t2' ? 2 : 1;
+    const s = tier === 3 ? 1.55 : tier === 2 ? 1.25 : 1.0;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.15 * s, 1.35 * s, 0.6 * s, 12), mkMat(0x3f4a54));
+    base.position.y = 0.3 * s; g.add(base);
+    const coreCol = tier === 3 ? 0xff2a55 : tier === 2 ? 0xff5500 : 0xff7b3a;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * s, 0.55 * s, 2.2 * s, 14), mkMat(coreCol, { emissive: coreCol, emissiveIntensity: 0.95 + tier * 0.15 }));
+    core.position.y = 1.6 * s; g.add(core);
+    for (let i = 0; i < 4 + tier; i++) {
+      const a = (i / (4 + tier)) * Math.PI * 2;
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16 * s, 2.5 * s, 0.55 * s), mkMat(tier === 3 ? 0xfbbf24 : 0x64748b, { map: METAL_TEX }));
+      fin.position.set(Math.cos(a) * 0.85 * s, 1.65 * s, Math.sin(a) * 0.85 * s);
       fin.rotation.y = -a;
       g.add(fin);
     }
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.35, 12), mkMat(0x475569));
-    cap.position.y = 2.95; g.add(cap);
-    animParts.push({ obj: core, axis: 'y', speed: 1.6 });
-  } else if (typeId === 'vegetube') {
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.55, 14), mkMat(0x4b5c6b));
-    base.position.y = 0.28; g.add(base);
-    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 2.6, 16), mkMat(0x9ef7ff, { transparent: true, opacity: isGhost ? 0.3 : 0.42 }));
-    glass.position.y = 1.8; g.add(glass);
-    const plant = new THREE.Mesh(new THREE.ConeGeometry(0.45, 1.8, 7), mkMat(0x38d989, { emissive: 0x168a52, emissiveIntensity: 0.4 }));
-    plant.position.y = 1.55; g.add(plant);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.98, 0.98, 0.35, 14), mkMat(0xdce6f0, { map: METAL_TEX }));
-    top.position.y = 3.2; g.add(top);
-    animParts.push({ obj: plant, axis: 'y', speed: 1.2 });
-  } else if (typeId === 'drill') {
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.8, 1.6), mkMat(0x52606d, { map: METAL_TEX, wireframe: false }));
-    frame.position.y = 1.9; g.add(frame);
-    const bit = new THREE.Mesh(new THREE.ConeGeometry(0.65, 2.2, 8), mkMat(0xffb703, { metalness: 0.8 }));
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * s, 1.05 * s, 0.35 * s, 12), mkMat(0x475569));
+    cap.position.y = 2.95 * s; g.add(cap);
+    animParts.push({ obj: core, axis: 'y', speed: 1.6 * tier });
+  } else if (typeId === 'vegetube' || typeId === 'vegetube_t2') {
+    const s = typeId === 'vegetube_t2' ? 1.38 : 1.0;
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95 * s, 1.1 * s, 0.55 * s, 14), mkMat(0x4b5c6b));
+    base.position.y = 0.28 * s; g.add(base);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.76 * s, 0.76 * s, 2.6 * s, 16), mkMat(0x9ef7ff, { transparent: true, opacity: isGhost ? 0.3 : 0.42 }));
+    glass.position.y = 1.8 * s; g.add(glass);
+    const plant = new THREE.Mesh(new THREE.ConeGeometry(0.45 * s, 1.8 * s, 7), mkMat(0x38d989, { emissive: 0x168a52, emissiveIntensity: 0.45 }));
+    plant.position.y = 1.55 * s; g.add(plant);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.98 * s, 0.98 * s, 0.35 * s, 14), mkMat(0xdce6f0, { map: METAL_TEX }));
+    top.position.y = 3.2 * s; g.add(top);
+    animParts.push({ obj: plant, axis: 'y', speed: 1.2 * s });
+  } else if (typeId === 'drill' || typeId === 'drill_t2' || typeId === 'drill_t3' || typeId === 'ore_extractor') {
+    const tier = typeId === 'drill_t3' ? 3 : typeId === 'drill_t2' ? 2 : typeId === 'ore_extractor' ? 2.2 : 1;
+    const s = tier >= 3 ? 1.55 : tier >= 2 ? 1.25 : 1.0;
+    const frameCol = typeId === 'ore_extractor' ? 0xf97316 : tier === 3 ? 0xfbbf24 : 0x52606d;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.6 * s, 2.8 * s, 1.6 * s), mkMat(frameCol, { map: METAL_TEX }));
+    frame.position.y = 1.9 * s; g.add(frame);
+    const bit = new THREE.Mesh(new THREE.ConeGeometry(0.65 * s, 2.2 * s, 8), mkMat(0xffb703, { metalness: 0.8 }));
     bit.rotation.x = Math.PI;
-    bit.position.y = 1.1; g.add(bit);
-    const light = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), mkMat(0xff595e, { emissive: 0xff2233, emissiveIntensity: 0.9 }));
-    light.position.y = 3.5; g.add(light);
-    animParts.push({ obj: bit, axis: 'y', speed: 9.0 });
-  } else if (typeId === 'habitat') {
-    // 4x4mグリッド完全対応のSF居住モジュール（金属外壁＋大型ガラス窓＋エアロック扉）
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.0, 3.0, 4.0), mkMat(0xe2e8f0, { map: METAL_TEX }));
-    body.position.y = 1.5; g.add(body);
-    const win = new THREE.Mesh(new THREE.BoxGeometry(2.9, 1.35, 4.08), mkMat(0x7ef2ff, { emissive: 0x2ec4e6, emissiveIntensity: 0.35, transparent: true, opacity: isGhost ? 0.35 : 0.65 }));
-    win.position.y = 1.65; g.add(win);
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.1, 0.22), mkMat(0x334155));
-    door.position.set(0, 1.1, 2.04); g.add(door);
-  } else if (typeId === 'solar') {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 2.2, 10), mkMat(0x64748b));
-    pole.position.y = 1.1; g.add(pole);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 2.4), mkMat(0x1d4ed8, { map: SOLAR_TEX, metalness: 0.55, roughness: 0.2 }));
-    panel.position.y = 2.3; panel.rotation.x = 0.35; g.add(panel);
+    bit.position.y = 1.1 * s; g.add(bit);
+    const light = new THREE.Mesh(new THREE.SphereGeometry(0.22 * s, 8, 8), mkMat(typeId === 'ore_extractor' ? 0x38bdf8 : 0xff595e, { emissive: typeId === 'ore_extractor' ? 0x0ea5e9 : 0xff2233, emissiveIntensity: 0.95 }));
+    light.position.y = 3.5 * s; g.add(light);
+    animParts.push({ obj: bit, axis: 'y', speed: 8.5 * tier });
+  } else if (typeId === 'habitat' || typeId === 'glass_habitat') {
+    const isGlass = typeId === 'glass_habitat';
+    // 原作再現：中に入れる4x4x3m SF居住モジュール／全面ガラス居住区（隣接配置で壁が自動連結！）
+    const wallMat = mkMat(0xe2e8f0, { map: METAL_TEX, roughness: 0.42, metalness: 0.35 });
+    const trimMat = mkMat(0x334155, { metalness: 0.55, roughness: 0.38 });
+    const floorMat = mkMat(0xcbd5e1, { map: GRATING_TEX, roughness: 0.5, metalness: 0.3 });
+    const glassMat = mkMat(0x88f4ff, {
+      emissive: 0x1ea8c4,
+      emissiveIntensity: 0.2,
+      transparent: true,
+      opacity: isGhost ? 0.3 : 0.32,
+      roughness: 0.08,
+      metalness: 0.15,
+      side: THREE.DoubleSide
+    });
+    const ledMat = mkMat(0xe6fbff, { emissive: 0x9ef7ff, emissiveIntensity: 0.95 });
+
+    // 床スラブ
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.2, 4.0), floorMat);
+    floor.position.y = 0.1;
+    g.add(floor);
+
+    // 天井／屋根スラブ（glass_habitat は透明ガラス天井！）
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(4.0, 0.2, 4.0),
+      isGlass ? glassMat : wallMat
+    );
+    roof.position.y = 2.9;
+    g.add(roof);
+
+    if (!isGlass) {
+      const ceilingLight = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.06, 2.2), ledMat);
+      ceilingLight.position.y = 2.78;
+      g.add(ceilingLight);
+    }
+
+    // 四隅の構造柱
+    for (const [cx, cz] of [[-1.9, -1.9], [1.9, -1.9], [-1.9, 1.9], [1.9, 1.9]]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 0.22), trimMat);
+      pillar.position.set(cx, 1.5, cz);
+      g.add(pillar);
+    }
+
+    // パノラマ窓付き外壁ビルダー
+    const makeWindowWall = (isXAxis, sign) => {
+      const wg = new THREE.Group();
+      const wLen = 3.6;
+      const thick = 0.16;
+      if (isGlass) {
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(isXAxis ? thick : wLen, 0.3, isXAxis ? wLen : thick), trimMat);
+        lower.position.y = 0.35;
+        wg.add(lower);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(isXAxis ? 0.06 : wLen - 0.08, 2.3, isXAxis ? wLen - 0.08 : 0.06), glassMat);
+        pane.position.y = 1.65;
+        wg.add(pane);
+      } else {
+        const lower = new THREE.Mesh(new THREE.BoxGeometry(isXAxis ? thick : wLen, 0.88, isXAxis ? wLen : thick), wallMat);
+        lower.position.y = 0.64;
+        wg.add(lower);
+        const upper = new THREE.Mesh(new THREE.BoxGeometry(isXAxis ? thick : wLen, 0.42, isXAxis ? wLen : thick), wallMat);
+        upper.position.y = 2.59;
+        wg.add(upper);
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(isXAxis ? 0.06 : wLen - 0.12, 1.32, isXAxis ? wLen - 0.12 : 0.06), glassMat);
+        pane.position.y = 1.72;
+        wg.add(pane);
+      }
+      if (isXAxis) wg.position.x = sign * 1.92;
+      else wg.position.z = sign * 1.92;
+      return wg;
+    };
+
+    // 自動スライドエアロック扉付きエントランス壁ビルダー（前面 +Z & 背面 -Z の両方に設置して絶対に入りやすく！）
+    const makeDoorWall = (signZ) => {
+      const wg = new THREE.Group();
+      wg.position.z = signZ * 1.92;
+      const jambL = new THREE.Mesh(new THREE.BoxGeometry(0.82, 2.6, 0.18), isGlass ? glassMat : wallMat);
+      jambL.position.set(-1.49, 1.5, 0);
+      wg.add(jambL);
+      const jambR = new THREE.Mesh(new THREE.BoxGeometry(0.82, 2.6, 0.18), isGlass ? glassMat : wallMat);
+      jambR.position.set(1.49, 1.5, 0);
+      wg.add(jambR);
+      const transom = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.42, 0.2), trimMat);
+      transom.position.set(0, 2.59, 0);
+      wg.add(transom);
+      // 入口の目印ライトバー（明るいミントグリーンで入口が一目瞭然！）
+      const entrySign = new THREE.Mesh(
+        new THREE.BoxGeometry(1.8, 0.12, 0.24),
+        mkMat(0x34d399, { emissive: 0x10b981, emissiveIntensity: 1.1 })
+      );
+      entrySign.position.set(0, 2.48, signZ * 0.04);
+      wg.add(entrySign);
+      // 入口スロープステップ
+      const entryRamp = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 1.1), floorMat);
+      entryRamp.position.set(0, 0.08, signZ * 0.58);
+      wg.add(entryRamp);
+
+      const dL = new THREE.Mesh(new THREE.BoxGeometry(1.06, 2.22, 0.08), mkMat(0x5ce1e6, { transparent: true, opacity: isGhost ? 0.3 : 0.48, metalness: 0.3 }));
+      dL.position.set(-0.53, 1.31, 0);
+      wg.add(dL);
+      const dR = new THREE.Mesh(new THREE.BoxGeometry(1.06, 2.22, 0.08), mkMat(0x5ce1e6, { transparent: true, opacity: isGhost ? 0.3 : 0.48, metalness: 0.3 }));
+      dR.position.set(0.53, 1.31, 0);
+      wg.add(dR);
+      return { group: wg, door: { left: dL, right: dR, localPos: new THREE.Vector3(0, 1.2, signZ * 1.92), openT: 0, maxSlide: 1.0, wallKey: signZ > 0 ? 'front' : 'back' } };
+    };
+
+    const frontDoorWall = makeDoorWall(1);
+    const backDoorWall = makeDoorWall(-1);
+    const leftWall = makeWindowWall(true, -1);
+    const rightWall = makeWindowWall(true, 1);
+
+    g.add(frontDoorWall.group, backDoorWall.group, leftWall, rightWall);
+    g.userData.walls = { front: frontDoorWall.group, back: backDoorWall.group, left: leftWall, right: rightWall };
+    g.userData.doors = [frontDoorWall.door, backDoorWall.door];
+    g.userData.surfaceMeshes = [floor, roof];
+  } else if (typeId === 'crafter') {
+    // クラフトステーション T2（ホログラム作業台）
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.85), mkMat(0x334155, { map: METAL_TEX }));
+    desk.position.y = 0.45; g.add(desk);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.08, 0.92), mkMat(0xcbd5e1, { metalness: 0.6 }));
+    top.position.y = 0.94; g.add(top);
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.65, 0.06), mkMat(0x5ce1e6, { emissive: 0x2ec4e6, emissiveIntensity: 0.9 }));
+    screen.position.set(0, 1.38, -0.32); screen.rotation.x = -0.18; g.add(screen);
+    const holo = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), mkMat(0x7ef2c9, { emissive: 0x38ef7d, emissiveIntensity: 0.95 }));
+    holo.position.set(0, 1.22, 0.08); g.add(holo);
+    animParts.push({ obj: holo, axis: 'y', speed: 2.6 });
+  } else if (typeId === 'locker') {
+    // ストレージロッカー（大型保管棚）
+    const body = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.05, 0.72), mkMat(0x475569, { map: METAL_TEX, metalness: 0.55 }));
+    body.position.y = 1.025; g.add(body);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.88, 0.06), mkMat(0x38bdf8, { metalness: 0.35, roughness: 0.4 }));
+    door.position.set(0, 1.025, 0.36); g.add(door);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.14, 0.08), mkMat(0xe0f7ff, { emissive: 0x5ce1e6, emissiveIntensity: 0.9 }));
+    strip.position.set(0, 1.72, 0.38); g.add(strip);
+  } else if (typeId === 'screen_ti') {
+    // テラフォーミング進捗モニター画面
+    const stand = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.25, 0.24), mkMat(0x334155));
+    stand.position.y = 0.625; g.add(stand);
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.65, 1.05, 0.1), mkMat(0x1e293b, { metalness: 0.6 }));
+    frame.position.y = 1.52; g.add(frame);
+    const disp = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.12), mkMat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.95 }));
+    disp.position.y = 1.52; g.add(disp);
+  } else if (typeId === 'food_grower') {
+    // 食料栽培機（水耕ガラスチャンバー＋実る作物！）
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.66, 0.55, 12), mkMat(0x475569, { map: METAL_TEX }));
+    base.position.y = 0.275; g.add(base);
+    const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 1.15, 14), mkMat(0xa8ffe0, { transparent: true, opacity: isGhost ? 0.3 : 0.38 }));
+    glass.position.y = 1.12; g.add(glass);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.18, 12), mkMat(0xdce6f0, { emissive: 0x7ef2c9, emissiveIntensity: 0.35 }));
+    top.position.y = 1.78; g.add(top);
+    const crop = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), mkMat(0x45e688, { emissive: 0x22c55e, emissiveIntensity: 0.55 }));
+    crop.position.y = 0.95; g.add(crop);
+    g.userData.cropMesh = crop;
+  } else if (typeId === 'solar' || typeId === 'solar_t2') {
+    const isT2 = typeId === 'solar_t2';
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, isT2 ? 2.8 : 2.2, 10), mkMat(0x64748b));
+    pole.position.y = isT2 ? 1.4 : 1.1; g.add(pole);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(isT2 ? 5.2 : 3.8, 0.14, isT2 ? 3.2 : 2.4), mkMat(isT2 ? 0x2563eb : 0x1d4ed8, { map: SOLAR_TEX, metalness: 0.6, roughness: 0.18 }));
+    panel.position.y = isT2 ? 2.9 : 2.3; panel.rotation.x = 0.35; g.add(panel);
   } else if (typeId === 'condenser') {
     const base = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.45, 1.2, 12), mkMat(0x335c67, { map: METAL_TEX }));
     base.position.y = 0.6; g.add(base);
@@ -530,14 +655,87 @@ export function createBuildingMesh(typeId, isGhost = false) {
     ring2.position.y = 2.6; ring2.rotation.x = Math.PI / 2; g.add(ring2);
     animParts.push({ obj: ring1, axis: 'y', speed: 2.4 }, { obj: ring2, axis: 'x', speed: 1.9 });
   } else if (typeId === 'biodome') {
-    const floor = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.9, 0.65, 24), mkMat(0xdce6f0, { map: METAL_TEX }));
-    floor.position.y = 0.32; g.add(floor);
-    const pool = new THREE.Mesh(new THREE.CircleGeometry(2.8, 24), mkMat(0x2ec4e6, { emissive: 0x0b556b, emissiveIntensity: 0.4 }));
-    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.67; g.add(pool);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(3.5, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.52), mkMat(0xb8f8ff, { transparent: true, opacity: isGhost ? 0.32 : 0.38, roughness: 0.08 }));
-    dome.position.y = 0.6; g.add(dome);
-    const tree = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.5, 8), mkMat(0x34c77b));
-    tree.position.set(1.0, 1.9, -0.8); g.add(tree);
+    // 中に入れる大型ウーパー保護バイオドーム（ガラス天井＋屋内プール＋自動扉エントランス）
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.4, 4.65, 0.34, 28),
+      mkMat(0xdce6f0, { map: METAL_TEX, roughness: 0.45 })
+    );
+    floor.position.y = 0.17;
+    g.add(floor);
+
+    const pool = new THREE.Mesh(
+      new THREE.CircleGeometry(2.15, 24),
+      mkMat(0x2ec4e6, { emissive: 0x0d6b85, emissiveIntensity: 0.45, roughness: 0.12 })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.36;
+    g.add(pool);
+
+    // プール縁リング
+    const poolRim = new THREE.Mesh(
+      new THREE.TorusGeometry(2.18, 0.09, 8, 28),
+      mkMat(0xe2e8f0, { metalness: 0.45 })
+    );
+    poolRim.rotation.x = Math.PI / 2;
+    poolRim.position.y = 0.37;
+    g.add(poolRim);
+
+    // ガラスドーム（内側から空が見えるように DoubleSide）
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(4.35, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      mkMat(0xb8f8ff, {
+        transparent: true,
+        opacity: isGhost ? 0.28 : 0.32,
+        roughness: 0.08,
+        metalness: 0.15,
+        side: THREE.DoubleSide
+      })
+    );
+    dome.position.y = 0.32;
+    g.add(dome);
+
+    // ドームの金属リブフレーム（4本）
+    const ribMat = mkMat(0x94a3b8, { metalness: 0.6 });
+    for (let i = 0; i < 4; i++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(4.36, 0.06, 6, 28, Math.PI), ribMat);
+      rib.position.y = 0.32;
+      rib.rotation.y = (i / 4) * Math.PI + Math.PI / 8;
+      g.add(rib);
+    }
+
+    // 屋内の植物・木々
+    const tree1 = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.3, 8), mkMat(0x34c77b));
+    tree1.position.set(2.4, 1.55, -1.6);
+    g.add(tree1);
+    const tree2 = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.0, 8), mkMat(0x45df8f));
+    tree2.position.set(-2.4, 1.4, -1.7);
+    g.add(tree2);
+
+    // +Z エントランス・エアロックトンネル（中へ歩いて入れる！）
+    const tunnelMat = mkMat(0x475569, { map: METAL_TEX, metalness: 0.5 });
+    const archTop = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.24, 1.3), tunnelMat);
+    archTop.position.set(0, 2.65, 4.25);
+    g.add(archTop);
+    const archL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.5, 1.3), tunnelMat);
+    archL.position.set(-0.96, 1.42, 4.25);
+    g.add(archL);
+    const archR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.5, 1.3), tunnelMat);
+    archR.position.set(0.96, 1.42, 4.25);
+    g.add(archR);
+    const stepFloor = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.32, 1.4), mkMat(0xcbd5e1, { map: GRATING_TEX }));
+    stepFloor.position.set(0, 0.16, 4.35);
+    g.add(stepFloor);
+
+    // エントランス自動スライドドア
+    const doorLeft = new THREE.Mesh(new THREE.BoxGeometry(0.84, 2.24, 0.08), mkMat(0x5ce1e6, { transparent: true, opacity: isGhost ? 0.3 : 0.55 }));
+    doorLeft.position.set(-0.42, 1.44, 4.45);
+    g.add(doorLeft);
+    const doorRight = new THREE.Mesh(new THREE.BoxGeometry(0.84, 2.24, 0.08), mkMat(0x5ce1e6, { transparent: true, opacity: isGhost ? 0.3 : 0.55 }));
+    doorRight.position.set(0.42, 1.44, 4.45);
+    g.add(doorRight);
+
+    g.userData.door = { left: doorLeft, right: doorRight, localPos: new THREE.Vector3(0, 1.4, 4.45), openT: 0, maxSlide: 0.72 };
+    g.userData.surfaceMeshes = [floor];
   } else if (typeId === 'rocket') {
     const pad = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.6, 5.2), mkMat(0x475569, { map: METAL_TEX }));
     pad.position.y = 0.3; g.add(pad);
@@ -558,6 +756,65 @@ export function createBuildingMesh(typeId, isGhost = false) {
     const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.85, 0), mkMat(0x7ef2c9, { emissive: 0x38ef7d, emissiveIntensity: 1.0 }));
     orb.position.y = 5.2; g.add(orb);
     animParts.push({ obj: dish, axis: 'y', speed: 0.9 }, { obj: orb, axis: 'y', speed: 3.2 });
+  } else if (typeId === 'tree_spreader') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.7, 0.9, 12), mkMat(0x334155, { map: METAL_TEX }));
+    base.position.y = 0.45; g.add(base);
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 2.8, 14), mkMat(0x9ef7c8, { transparent: true, opacity: isGhost ? 0.3 : 0.42 }));
+    tube.position.y = 2.2; g.add(tube);
+    const sapling = new THREE.Mesh(new THREE.ConeGeometry(0.7, 2.2, 8), mkMat(0x22c55e, { emissive: 0x16a34a, emissiveIntensity: 0.45 }));
+    sapling.position.y = 2.1; g.add(sapling);
+    animParts.push({ obj: sapling, axis: 'y', speed: 1.0 });
+  } else if (typeId === 'butterfly_dome') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 0.5, 18), mkMat(0xdce6f0, { map: METAL_TEX }));
+    base.position.y = 0.25; g.add(base);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), mkMat(0xfde68a, { transparent: true, opacity: isGhost ? 0.3 : 0.34, side: THREE.DoubleSide }));
+    dome.position.y = 0.45; g.add(dome);
+    const swarm = new THREE.Group();
+    swarm.position.y = 1.4;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const bf = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), mkMat(i % 2 ? 0xfbbf24 : 0xf472b6, { emissive: 0xf59e0b, emissiveIntensity: 0.8 }));
+      bf.position.set(Math.cos(a) * 1.2, (i % 3 - 1) * 0.35, Math.sin(a) * 1.2);
+      swarm.add(bf);
+    }
+    g.add(swarm);
+    animParts.push({ obj: swarm, axis: 'y', speed: 1.8 });
+  } else if (typeId === 'fusion_generator') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 1.4, 16), mkMat(0x1e293b, { map: METAL_TEX }));
+    base.position.y = 0.7; g.add(base);
+    const core = new THREE.Mesh(new THREE.SphereGeometry(1.3, 18, 16), mkMat(0x60a5fa, { emissive: 0x3b82f6, emissiveIntensity: 1.2 }));
+    core.position.y = 3.2; g.add(core);
+    const r1 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 10, 28), mkMat(0xf97316, { emissive: 0xea580c, emissiveIntensity: 0.5 }));
+    r1.position.y = 3.2; g.add(r1);
+    const r2 = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.16, 10, 28), mkMat(0x38bdf8, { metalness: 0.8 }));
+    r2.position.y = 3.2; r2.rotation.x = Math.PI / 2; g.add(r2);
+    animParts.push({ obj: r1, axis: 'y', speed: 3.2 }, { obj: r2, axis: 'x', speed: 2.6 });
+  } else if (typeId === 'aquarium') {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.55, 2.2), mkMat(0x334155, { map: METAL_TEX }));
+    base.position.y = 0.28; g.add(base);
+    const tank = new THREE.Mesh(new THREE.BoxGeometry(3.1, 2.1, 1.9), mkMat(0x38bdf8, { transparent: true, opacity: isGhost ? 0.3 : 0.38 }));
+    tank.position.y = 1.6; g.add(tank);
+    const school = new THREE.Group();
+    school.position.y = 1.6;
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const f = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 6), mkMat(i % 2 ? 0xfbbf24 : 0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.5 }));
+      f.rotation.z = Math.PI / 2;
+      f.position.set(Math.cos(a) * 0.8, (i % 2 - 0.5) * 0.4, Math.sin(a) * 0.4);
+      school.add(f);
+    }
+    g.add(school);
+    animParts.push({ obj: school, axis: 'y', speed: 1.6 });
+  } else if (typeId === 'terra_spire') {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.0, 1.4, 12), mkMat(0x1e293b, { map: METAL_TEX }));
+    base.position.y = 0.7; g.add(base);
+    const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 8.5, 10), mkMat(0xe2e8f0, { map: METAL_TEX, metalness: 0.6 }));
+    tower.position.y = 5.4; g.add(tower);
+    const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(1.3, 0), mkMat(0x34d399, { emissive: 0x10b981, emissiveIntensity: 1.3 }));
+    crystal.position.y = 10.6; g.add(crystal);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.14, 8, 28), mkMat(0xfbbf24, { emissive: 0xf59e0b, emissiveIntensity: 0.8 }));
+    halo.position.y = 10.6; halo.rotation.x = Math.PI / 2; g.add(halo);
+    animParts.push({ obj: crystal, axis: 'y', speed: 2.8 }, { obj: halo, axis: 'z', speed: 1.5 });
   }
 
   g.traverse((o) => {
@@ -585,22 +842,30 @@ export class PlanetWorld3D {
     this.waterKelp = [];
     this.clouds = [];
     this.wildAxolotls = [];
+    this.flowers = [];
+    this.butterflies = [];
+    this.fishList = [];
+    this.lotusPads = [];
+    this.supplyCrates = [];
+    this.launchedRockets = [];
     this.lastGreenT = -1;
 
-    this.skyRed = new THREE.Color(0x8a4832);
-    this.skyWarm = new THREE.Color(0x4b80ad);
-    this.skyBlue = new THREE.Color(0x3a9ae0);
+    this.skyRed = new THREE.Color(0xb85b34);
+    this.skyWarm = new THREE.Color(0x5388b8);
+    this.skyBlue = new THREE.Color(0x3298e6);
     this.underwaterCol = new THREE.Color(0x0a4d66);
 
-    this.terrainRed = new THREE.Color(0xa65a3e);
-    this.terrainGreen = new THREE.Color(0x4d8252);
+    this.terrainRed = new THREE.Color(0xb55936);
+    this.terrainGreen = new THREE.Color(0x46884c);
 
     this._buildSkyAndSun();
     this._buildTerrain();
     this._buildWaterPlane();
     this._buildLandingPod();
     this._buildBiomeLandmarks();
+    this._buildSupplyCrates();
     this._buildGrowingNature();
+    this._buildLateStageEcosystem();
     this._buildRainParticles();
     this._spawnInitialResources();
   }
@@ -646,6 +911,48 @@ export class PlanetWorld3D {
     );
     this.skyDome = skyDome;
     this.scene.add(skyDome);
+
+    // 原作名物：空に浮かぶ巨大な環付きガス惑星＆衛星ムーン＆星空！
+    const planetGroup = new THREE.Group();
+    const gasGiant = new THREE.Mesh(
+      new THREE.SphereGeometry(48, 28, 22),
+      new THREE.MeshBasicMaterial({ color: 0xd98a5b, transparent: true, opacity: 0.85, fog: false })
+    );
+    gasGiant.position.set(-220, 190, -340);
+    planetGroup.add(gasGiant);
+    const gasRing = new THREE.Mesh(
+      new THREE.RingGeometry(62, 92, 48),
+      new THREE.MeshBasicMaterial({ color: 0xf3d5b5, transparent: true, opacity: 0.5, side: THREE.DoubleSide, fog: false })
+    );
+    gasRing.position.copy(gasGiant.position);
+    gasRing.rotation.set(1.22, 0.35, 0.2);
+    planetGroup.add(gasRing);
+
+    const moon = new THREE.Mesh(
+      new THREE.SphereGeometry(18, 20, 16),
+      new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.78, fog: false })
+    );
+    moon.position.set(240, 160, -290);
+    planetGroup.add(moon);
+    this.skyPlanets = planetGroup;
+    this.scene.add(planetGroup);
+
+    // 星空（夜になると美しく瞬く！）
+    const starCount = 450;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(0.15 + Math.random() * 0.85);
+      const R = 540;
+      starPos[i * 3] = R * Math.sin(ph) * Math.cos(th);
+      starPos[i * 3 + 1] = R * Math.cos(ph);
+      starPos[i * 3 + 2] = R * Math.sin(ph) * Math.sin(th);
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, transparent: true, opacity: 0.0, fog: false });
+    this.starPoints = new THREE.Points(starGeo, this.starMat);
+    this.scene.add(this.starPoints);
 
     // 流れる3D雲（大気が育つと現れる！）
     const cloudMat = new THREE.MeshStandardMaterial({
@@ -732,24 +1039,51 @@ export class PlanetWorld3D {
   }
 
   _buildBiomeLandmarks() {
-    // 1. 南東：墜落した巨大母船の残骸（全長45m級ランドマーク！）
-    const wx = 145, wz = 125;
+    // 1. 南東：中に入って探索できる墜落母船の残骸（貨物室に青い補給クレートが眠る！）
+    const wx = 95, wz = 85;
     const wy = getTerrainY(wx, wz);
     const wreck = new THREE.Group();
-    wreck.position.set(wx, wy + 5, wz);
-    wreck.rotation.set(0.28, -0.65, 0.22);
-    const hullMat = new THREE.MeshStandardMaterial({ map: METAL_TEX, color: 0x8b98a6, roughness: 0.65, metalness: 0.55 });
-    const mainHull = new THREE.Mesh(new THREE.CylinderGeometry(8, 11, 44, 16), hullMat);
-    mainHull.rotation.z = Math.PI / 2;
-    wreck.add(mainHull);
-    const engine = new THREE.Mesh(new THREE.CylinderGeometry(5, 6.5, 10, 12), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 }));
-    engine.rotation.z = Math.PI / 2;
-    engine.position.x = -24;
+    wreck.position.set(wx, wy, wz);
+    const hullMat = new THREE.MeshStandardMaterial({ map: METAL_TEX, color: 0x7b8896, roughness: 0.68, metalness: 0.55 });
+    const darkMat = new THREE.MeshStandardMaterial({ map: GRATING_TEX, color: 0x334155, roughness: 0.72, metalness: 0.45 });
+
+    // 歩ける貨物室フロア＆壁＆天井（幅10m × 奥行18m × 高さ5m、北側 -Z が大開口入口！）
+    const bayFloor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.3, 18), darkMat);
+    bayFloor.position.set(0, 0.15, 0);
+    wreck.add(bayFloor);
+    const bayRoof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.4, 18.4), hullMat);
+    bayRoof.position.set(0, 5.0, 0);
+    wreck.add(bayRoof);
+    const bayBack = new THREE.Mesh(new THREE.BoxGeometry(10.4, 5.0, 0.4), hullMat);
+    bayBack.position.set(0, 2.5, 9.0);
+    wreck.add(bayBack);
+    for (const sx of [-5.0, 5.0]) {
+      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.0, 18.0), hullMat);
+      sideWall.position.set(sx, 2.5, 0);
+      wreck.add(sideWall);
+    }
+    // 墜落した巨大エンジン＆折れた外殻
+    const engine = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.8, 12, 14), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 }));
+    engine.rotation.x = Math.PI / 2;
+    engine.position.set(0, 3.2, 15.0);
     wreck.add(engine);
-    const redBeacon = new THREE.PointLight(0xff4d5a, 8, 60);
-    redBeacon.position.set(16, 12, 0);
+    const redBeacon = new THREE.PointLight(0xff4d5a, 7, 45);
+    redBeacon.position.set(0, 4.2, -3);
     wreck.add(redBeacon);
+    const innerRed = new THREE.PointLight(0xff6b35, 3.5, 22);
+    innerRed.position.set(0, 4.0, 4);
+    wreck.add(innerRed);
     this.scene.add(wreck);
+    this.wreckPos = new THREE.Vector3(wx, wy, wz);
+
+    if (this.physics) {
+      const ow = 'wreck';
+      this.physics.addStaticBox(wx, wy, wz, 10, 0.3, 18, 0, ow, false);
+      this.physics.addStaticBox(wx, wy + 4.8, wz, 10.6, 0.4, 18.4, 0, ow, false);
+      this.physics.addStaticBox(wx, wy + 0.2, wz + 9.0, 10.4, 4.8, 0.4, 0, ow, true);
+      this.physics.addStaticBox(wx - 5.0, wy + 0.2, wz, 0.4, 4.8, 18.0, 0, ow, true);
+      this.physics.addStaticBox(wx + 5.0, wy + 0.2, wz, 0.4, 4.8, 18.0, 0, ow, true);
+    }
 
     // 2. 北西：氷の氷河谷（そびえ立つ巨大氷柱群）
     const iceMat = new THREE.MeshPhysicalMaterial({
@@ -775,6 +1109,83 @@ export class PlanetWorld3D {
       arch.rotation.y = rot;
       this.scene.add(arch);
     }
+  }
+
+  // 原作名物：惑星各地＆墜落船・ポッド内に配置された「青い補給クレート」
+  _buildSupplyCrates() {
+    const wy = this.wreckPos ? this.wreckPos.y + 0.3 : getTerrainY(95, 85);
+    const py = this.podBounds ? this.podBounds.y + 0.22 : getTerrainY(0, -5.5) + 0.22;
+    const specs = [
+      // 1. 初期ポッド内の支給クレート（宇宙食・水ボトル・鉄・シード！）
+      { id: 'crate_pod', x: -1.55, y: py, z: -6.9, loot: { spaceFood: 2, waterBottle: 2, iron: 2, seed: 1 } },
+      // 2. 墜落母船の貨物室内（4個の高品質クレート！）
+      { id: 'crate_wreck_1', x: 92, y: wy, z: 83, loot: { aluminum: 3, spaceFood: 2, microchip: 1 } },
+      { id: 'crate_wreck_2', x: 98, y: wy, z: 86, loot: { iridium: 2, titanium: 3, waterBottle: 2 } },
+      { id: 'crate_wreck_3', x: 92.5, y: wy, z: 90, loot: { uranium: 2, aluminum: 2, microchip: 1 } },
+      { id: 'crate_wreck_4', x: 97.5, y: wy, z: 91, loot: { seed: 2, spaceFood: 2, o2Capsule: 2 } },
+      // 3. 盆地周辺＆各バイオームの探索クレート
+      { id: 'crate_basin_1', x: 24, y: null, z: -18, loot: { iron: 2, titanium: 2, waterBottle: 1, spaceFood: 1 } },
+      { id: 'crate_basin_2', x: -28, y: null, z: 22, loot: { cobalt: 2, magnesium: 2, silicon: 2, seed: 1 } },
+      { id: 'crate_iridium_1', x: 75, y: null, z: -68, loot: { iridium: 3, aluminum: 2, microchip: 1 } },
+      { id: 'crate_iridium_2', x: 118, y: null, z: -102, loot: { iridium: 3, spaceFood: 2, o2Capsule: 2 } },
+      { id: 'crate_ice_1', x: -85, y: null, z: -72, loot: { ice: 3, aluminum: 2, uranium: 1, waterBottle: 2 } },
+      { id: 'crate_ice_2', x: -128, y: null, z: -115, loot: { uranium: 3, microchip: 1, spaceFood: 2 } },
+      { id: 'crate_arch_1', x: -95, y: null, z: 95, loot: { aluminum: 3, seed: 2, microchip: 1 } },
+      { id: 'crate_arch_2', x: -145, y: null, z: 135, loot: { iridium: 2, uranium: 2, spaceFood: 2 } },
+      // 4. 秘密の「黄金のクレート」（原作の超レア探索アイテム：超合金＋チップ！）
+      { id: 'gold_wreck', x: 95, y: wy, z: 93, golden: true, loot: { superAlloy: 3, microchip: 1, spaceFood: 2 } },
+      { id: 'gold_arch', x: -120, y: null, z: 115, golden: true, loot: { superAlloy: 3, iridium: 2, microchip: 1 } },
+      { id: 'gold_ice', x: -110, y: null, z: -98, golden: true, loot: { superAlloy: 3, uranium: 2, microchip: 1 } }
+    ];
+
+    for (const s of specs) {
+      const cy = s.y !== null ? s.y : getTerrainY(s.x, s.z);
+      const g = new THREE.Group();
+      g.position.set(s.x, cy, s.z);
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(0.95, 0.58, 0.72),
+        new THREE.MeshStandardMaterial({ color: s.golden ? 0xd97706 : 0x1d6fb8, roughness: 0.28, metalness: s.golden ? 0.8 : 0.45 })
+      );
+      base.position.y = 0.29;
+      g.add(base);
+      const lid = new THREE.Mesh(
+        new THREE.BoxGeometry(0.98, 0.14, 0.75),
+        new THREE.MeshStandardMaterial({
+          color: s.golden ? 0xfbbf24 : 0x38bdf8,
+          emissive: s.golden ? 0xf59e0b : 0x0284c7,
+          emissiveIntensity: s.golden ? 0.75 : 0.4,
+          roughness: 0.22,
+          metalness: s.golden ? 0.85 : 0.5
+        })
+      );
+      lid.position.set(0, 0.65, 0);
+      g.add(lid);
+      const latch = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.12, 0.08),
+        new THREE.MeshStandardMaterial({ color: s.golden ? 0xffffff : 0xffd166, emissive: 0xf59e0b, emissiveIntensity: 0.6 })
+      );
+      latch.position.set(0, 0.52, 0.37);
+      g.add(latch);
+
+      const rec = { id: s.id, golden: !!s.golden, mesh: g, lid, pos: new THREE.Vector3(s.x, cy + 0.4, s.z), loot: { ...s.loot }, opened: false };
+      g.traverse((o) => {
+        if (o.isMesh) {
+          o.castShadow = true;
+          o.receiveShadow = true;
+          o.userData.crateRec = rec;
+        }
+      });
+      this.scene.add(g);
+      this.supplyCrates.push(rec);
+    }
+  }
+
+  markCrateOpened(crateRec) {
+    if (!crateRec || crateRec.opened) return;
+    crateRec.opened = true;
+    crateRec.lid.rotation.x = -1.15;
+    crateRec.lid.position.set(0, 0.92, -0.32);
+    crateRec.lid.material.emissiveIntensity = 0.05;
   }
 
   _updateTerrainBiomeColors(greenT) {
@@ -832,42 +1243,137 @@ export class PlanetWorld3D {
   }
 
   _buildLandingPod() {
+    // 原作再現：中に入れる脱出宇宙ポッド（幅2.1mワイド自動スライド扉・クラフト＆通信モニター・酸素完全回復！）
     const g = new THREE.Group();
-    const y = getTerrainY(0, -4.5);
-    g.position.set(0, y, -4.5);
+    const px = 0;
+    const pz = -5.5;
+    // ポッド床が地形に埋まらないように入口側と中央の最大高さを基準にする
+    const y = Math.max(getTerrainY(px, pz), getTerrainY(px, pz + 2.4)) - 0.05;
+    g.position.set(px, y, pz);
 
-    const hull = new THREE.Mesh(
-      new THREE.CapsuleGeometry(2.15, 3.0, 14, 20),
-      new THREE.MeshStandardMaterial({ map: METAL_TEX, color: 0xe8f0f6, roughness: 0.35, metalness: 0.45 })
-    );
-    hull.rotation.z = Math.PI / 2;
-    hull.position.y = 2.05;
-    hull.castShadow = true;
-    g.add(hull);
+    const hullMat = new THREE.MeshStandardMaterial({ map: METAL_TEX, color: 0xe8f0f6, roughness: 0.36, metalness: 0.45 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.65 });
+    const accentMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: GRATING_TEX, color: 0xcbd5e1, roughness: 0.5, metalness: 0.35 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x88f4ff, emissive: 0x1ea8c4, emissiveIntensity: 0.25,
+      transparent: true, opacity: 0.36, roughness: 0.08, side: THREE.DoubleSide
+    });
 
-    const stripe = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.2, 2.2, 0.75, 20),
-      new THREE.MeshStandardMaterial({ color: 0xff7b93, roughness: 0.38 })
-    );
-    stripe.rotation.z = Math.PI / 2;
-    stripe.position.y = 2.05;
-    g.add(stripe);
+    // 床・天井（幅4.8 x 奥行4.4 x 高さ3.1m）
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 4.4), floorMat);
+    floor.position.y = 0.11;
+    floor.receiveShadow = true;
+    g.add(floor);
 
-    const glass = new THREE.Mesh(
-      new THREE.SphereGeometry(0.95, 16, 16),
-      new THREE.MeshStandardMaterial({ color: 0x7ef2ff, emissive: 0x2ec4e6, emissiveIntensity: 0.65, roughness: 0.1 })
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.26, 4.6), hullMat);
+    roof.position.y = 3.05;
+    roof.castShadow = true;
+    roof.receiveShadow = true;
+    g.add(roof);
+
+    // 屋根のピンクアクセント帯＆LED天井照明
+    const roofStripe = new THREE.Mesh(new THREE.BoxGeometry(5.06, 0.18, 0.9), accentMat);
+    roofStripe.position.y = 3.16;
+    g.add(roofStripe);
+
+    const ceilLed = new THREE.Mesh(
+      new THREE.BoxGeometry(2.6, 0.06, 1.8),
+      new THREE.MeshStandardMaterial({ color: 0xe6fbff, emissive: 0x9ef7ff, emissiveIntensity: 1.0 })
     );
-    glass.position.set(0, 2.2, 1.65);
-    g.add(glass);
+    ceilLed.position.y = 2.9;
+    g.add(ceilLed);
+
+    // 背面壁（-Z）
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.85, 0.2), hullMat);
+    backWall.position.set(0, 1.55, -2.1);
+    backWall.castShadow = true;
+    g.add(backWall);
+
+    // 左右壁（パノラマ窓付き）
+    for (const sx of [-1, 1]) {
+      const lower = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.0, 4.2), hullMat);
+      lower.position.set(sx * 2.3, 0.68, 0);
+      g.add(lower);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 4.2), hullMat);
+      upper.position.set(sx * 2.3, 2.68, 0);
+      g.add(upper);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.28, 3.4), glassMat);
+      win.position.set(sx * 2.3, 1.8, 0);
+      g.add(win);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 4.25), accentMat);
+      stripe.position.set(sx * 2.3, 1.12, 0);
+      g.add(stripe);
+    }
+
+    // 前面壁（+Z：幅2.1mのワイド入口エアロック！）
+    const fLeft = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.85, 0.2), hullMat);
+    fLeft.position.set(-1.74, 1.55, 2.1);
+    g.add(fLeft);
+    const fRight = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.85, 0.2), hullMat);
+    fRight.position.set(1.74, 1.55, 2.1);
+    g.add(fRight);
+    const fTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, 0.24), trimMat);
+    fTop.position.set(0, 2.68, 2.1);
+    g.add(fTop);
+
+    // 入口ステップスロープ（歩き入りやすく）
+    const entryStep = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.16, 1.2), floorMat);
+    entryStep.position.set(0, 0.08, 2.7);
+    g.add(entryStep);
+
+    // ポッド自動スライド扉
+    const doorMat = new THREE.MeshStandardMaterial({ color: 0x5ce1e6, transparent: true, opacity: 0.5, metalness: 0.35, roughness: 0.15 });
+    const doorLeft = new THREE.Mesh(new THREE.BoxGeometry(1.04, 2.28, 0.08), doorMat);
+    doorLeft.position.set(-0.52, 1.36, 2.1);
+    g.add(doorLeft);
+    const doorRight = new THREE.Mesh(new THREE.BoxGeometry(1.04, 2.28, 0.08), doorMat);
+    doorRight.position.set(0.52, 1.36, 2.1);
+    g.add(doorRight);
+
+    // 屋内：クラフトステーション T1 コンソール（背面中央・[E]でクラフト可能！）
+    const desk = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.9, 0.72), trimMat);
+    desk.position.set(0, 0.67, -1.55);
+    desk.userData.podCrafter = true;
+    g.add(desk);
+    const screen = new THREE.Mesh(
+      new THREE.BoxGeometry(1.5, 0.78, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0x5ce1e6, emissive: 0x2ec4e6, emissiveIntensity: 0.95 })
+    );
+    screen.position.set(0, 1.56, -1.85);
+    screen.userData.podCrafter = true;
+    g.add(screen);
+    this.podCrafterMeshes = [desk, screen];
+
+    // 屋内ライト＆屋上ビーコン
+    const indoorLight = new THREE.PointLight(0xdff9ff, 2.0, 10);
+    indoorLight.position.set(0, 2.5, 0);
+    g.add(indoorLight);
 
     const beacon = new THREE.PointLight(0x7ef2c9, 3.2, 26);
-    beacon.position.set(0, 4.8, 0);
+    beacon.position.set(0, 4.6, 0);
     g.add(beacon);
 
     this.scene.add(g);
-    this.podPos.set(0, y + 1.5, -4.5);
+    this.podGroup = g;
+    this.podDoor = { left: doorLeft, right: doorRight, worldPos: new THREE.Vector3(px, y + 1.3, pz + 2.1), openT: 0, maxSlide: 0.98 };
+    this.podBounds = { x: px, y, z: pz, halfX: 2.35, halfZ: 2.15, height: 3.0 };
+    this.podPos.set(px, y + 1.5, pz);
+    this.buildableSurfaces.push(floor, roof);
+
     if (this.physics) {
-      this.physics.addStaticCylinder(0, y, -4.5, 2.8, 3.6);
+      const podOwner = 'landing_pod';
+      // 床（段差をスムーズに歩ける）＆屋根（乗れる＆頭ぶつけ判定）＆入口スロープ
+      this.physics.addStaticBox(px, y, pz, 4.8, 0.22, 4.4, 0, podOwner, false);
+      this.physics.addStaticBox(px, y + 2.92, pz, 5.0, 0.26, 4.6, 0, podOwner, false);
+      this.physics.addStaticRamp(px, y - 0.5, pz + 2.7, 2.2, 0.72, 1.4, 0, podOwner);
+      // 背面・左右壁
+      this.physics.addStaticBox(px, y + 0.15, pz - 2.1, 4.8, 2.85, 0.24, 0, podOwner, true);
+      this.physics.addStaticBox(px - 2.3, y + 0.15, pz, 0.24, 2.85, 4.2, 0, podOwner, true);
+      this.physics.addStaticBox(px + 2.3, y + 0.15, pz, 0.24, 2.85, 4.2, 0, podOwner, true);
+      // 前面左右の入口脇壁（中央2.1mは余裕で歩いて通れる！）
+      this.physics.addStaticBox(px - 1.74, y + 0.15, pz + 2.1, 1.32, 2.85, 0.24, 0, podOwner, true);
+      this.physics.addStaticBox(px + 1.74, y + 0.15, pz + 2.1, 1.32, 2.85, 0.24, 0, podOwner, true);
     }
   }
 
@@ -916,6 +1422,125 @@ export class PlanetWorld3D {
     }
   }
 
+  // STAGE 8〜14 の新生態系（野花・蝶・魚群・蓮の花・極光オーロラ！）
+  _buildLateStageEcosystem() {
+    // 1. 野花（STAGE 8 Trees 7.8 MTi〜）
+    const flowerCols = [0xfbbf24, 0xf472b6, 0x60a5fa, 0xc084fc, 0xffffff];
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 });
+    for (let i = 0; i < 60; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 10 + Math.random() * 95;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      const y = getTerrainY(x, z);
+      if (y < 1.6) continue;
+      const fg = new THREE.Group();
+      fg.position.set(x, y, z);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.45, 5), stemMat);
+      stem.position.y = 0.22;
+      fg.add(stem);
+      const petal = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.22, 0),
+        new THREE.MeshStandardMaterial({ color: flowerCols[i % flowerCols.length], emissive: flowerCols[i % flowerCols.length], emissiveIntensity: 0.28 })
+      );
+      petal.position.y = 0.5;
+      fg.add(petal);
+      fg.scale.setScalar(0.001);
+      this.scene.add(fg);
+      this.flowers.push(fg);
+    }
+
+    // 2. 光る3D蝶（STAGE 9 Insects 11.5 MTi〜）
+    const bfCols = [0xfbbf24, 0xf472b6, 0x38bdf8, 0xa78bfa, 0x34d399];
+    for (let i = 0; i < 28; i++) {
+      const bg = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: bfCols[i % bfCols.length], side: THREE.DoubleSide });
+      const wGeo = new THREE.PlaneGeometry(0.32, 0.24);
+      const wL = new THREE.Mesh(wGeo, mat);
+      wL.position.x = -0.16;
+      const wR = new THREE.Mesh(wGeo, mat);
+      wR.position.x = 0.16;
+      bg.add(wL, wR);
+      bg.visible = false;
+      this.scene.add(bg);
+      const a = Math.random() * Math.PI * 2;
+      const r = 8 + Math.random() * 68;
+      this.butterflies.push({
+        group: bg, wL, wR,
+        homeX: Math.cos(a) * r, homeZ: Math.sin(a) * r,
+        radius: 3.5 + Math.random() * 5.5,
+        angle: Math.random() * Math.PI * 2,
+        speed: 0.7 + Math.random() * 0.7,
+        phase: Math.random() * 6
+      });
+    }
+
+    // 3. 湖の3D魚群（STAGE 11 Fish 24.0 MTi〜）
+    const fishCols = [0x38bdf8, 0xfbbf24, 0xfb7185, 0x34d399, 0xf97316];
+    for (let i = 0; i < 32; i++) {
+      const fg = new THREE.Group();
+      const fMat = new THREE.MeshStandardMaterial({ color: fishCols[i % fishCols.length], emissive: fishCols[i % fishCols.length], emissiveIntensity: 0.25, roughness: 0.3 });
+      const body = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.65, 6), fMat);
+      body.rotation.x = Math.PI / 2;
+      fg.add(body);
+      const tail = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), new THREE.MeshBasicMaterial({ color: fishCols[i % fishCols.length], side: THREE.DoubleSide }));
+      tail.position.z = 0.38;
+      tail.rotation.y = Math.PI / 2;
+      fg.add(tail);
+      fg.visible = false;
+      this.scene.add(fg);
+      const a = Math.random() * Math.PI * 2;
+      const r = 24 + Math.random() * 34;
+      this.fishList.push({
+        group: fg, tail,
+        homeX: Math.cos(a) * r, homeZ: Math.sin(a) * r,
+        radius: 4.5 + Math.random() * 6.5,
+        angle: Math.random() * Math.PI * 2,
+        speed: 0.8 + Math.random() * 0.6,
+        depth: 0.6 + Math.random() * 2.2
+      });
+    }
+
+    // 4. 湖面の蓮の葉＆蓮の花（STAGE 12 Amphibians 35.0 MTi〜）
+    const padMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6, side: THREE.DoubleSide });
+    const lotusMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, emissive: 0xf472b6, emissiveIntensity: 0.35 });
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 22 + Math.random() * 44;
+      const x = Math.cos(a) * r;
+      const z = Math.sin(a) * r;
+      if (getTerrainY(x, z) > 0.4) continue;
+      const lg = new THREE.Group();
+      const pad = new THREE.Mesh(new THREE.CircleGeometry(0.65 + Math.random() * 0.35, 12, 0, Math.PI * 1.85), padMat);
+      pad.rotation.x = -Math.PI / 2;
+      lg.add(pad);
+      if (i % 2 === 0) {
+        const flower = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), lotusMat);
+        flower.position.y = 0.16;
+        lg.add(flower);
+      }
+      lg.position.set(x, 1.38, z);
+      lg.visible = false;
+      this.scene.add(lg);
+      this.lotusPads.push({ group: lg, x, z, phase: Math.random() * 6 });
+    }
+
+    // 5. 極光オーロラ（STAGE 13 Mammals 52.0 MTi〜）
+    this.auroraMat = new THREE.MeshBasicMaterial({
+      color: 0x34d399,
+      transparent: true,
+      opacity: 0.0,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this.auroraMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(160, 175, 42, 48, 1, true, 0, Math.PI * 1.3),
+      this.auroraMat
+    );
+    this.auroraMesh.position.set(0, 78, 0);
+    this.scene.add(this.auroraMesh);
+  }
+
   _buildRainParticles() {
     const count = 480;
     const pos = new Float32Array(count * 3);
@@ -932,10 +1557,28 @@ export class PlanetWorld3D {
   }
 
   _spawnInitialResources() {
-    // 広大ワールド全体に豊富に資源を配置（＋初期周辺にもすぐ拾える資源）
-    const counts = { ice: 95, titanium: 95, cobalt: 75, silicon: 65, seed: 50, iridium: 42 };
+    // 原作準拠の全10種資源を惑星全体＆各バイオームに豊富配置！
+    const counts = {
+      iron: 90,
+      titanium: 80,
+      silicon: 70,
+      magnesium: 65,
+      cobalt: 70,
+      ice: 75,
+      aluminum: 45,
+      iridium: 40,
+      uranium: 32,
+      seed: 36
+    };
     for (const [type, num] of Object.entries(counts)) {
       for (let i = 0; i < num; i++) this.spawnResource(type);
+    }
+    // 初期ポッド周辺（半径10〜24m）にすぐ拾える基本6資源を保証配置
+    const starterPool = ['iron', 'iron', 'titanium', 'titanium', 'silicon', 'magnesium', 'cobalt', 'ice'];
+    for (let i = 0; i < starterPool.length * 2; i++) {
+      const a = (i / (starterPool.length * 2)) * Math.PI * 2;
+      const r = 10 + (i % 3) * 4.5;
+      this.spawnResource(starterPool[i % starterPool.length], new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
     }
   }
 
@@ -943,12 +1586,34 @@ export class PlanetWorld3D {
     let x, z, y;
     if (nearPos) {
       const a = Math.random() * Math.PI * 2;
-      const r = popVel ? 0.5 : 2.5 + Math.random() * 4.5;
+      const r = popVel ? 0.5 : 1.5 + Math.random() * 3.0;
       x = nearPos.x + Math.cos(a) * r;
       z = nearPos.z + Math.sin(a) * r;
       y = popVel ? nearPos.y : getTerrainY(x, z);
+    } else if (type === 'iridium') {
+      // 北東：イリジウム渓谷に集中分布
+      x = 45 + Math.random() * 165;
+      z = -45 - Math.random() * 165;
+      y = getTerrainY(x, z);
+    } else if (type === 'superAlloy') {
+      // 南西：大アーチ峡谷の奥に点在
+      x = -65 - Math.random() * 140;
+      z = 65 + Math.random() * 140;
+      y = getTerrainY(x, z);
+    } else if (type === 'uranium') {
+      // 北西：氷河谷＆遠方に分布
+      x = -55 - Math.random() * 175;
+      z = -55 - Math.random() * 175;
+      y = getTerrainY(x, z);
+    } else if (type === 'aluminum') {
+      // 渓谷・残骸周辺に分布
+      const a = Math.random() * Math.PI * 2;
+      const r = 42 + Math.random() * 150;
+      x = Math.cos(a) * r;
+      z = Math.sin(a) * r;
+      y = getTerrainY(x, z);
     } else {
-      const minR = type === 'iridium' ? 40 : type === 'seed' ? 18 : 9;
+      const minR = type === 'seed' ? 18 : 9;
       const maxR = PLANET_RADIUS - 14;
       const a = Math.random() * Math.PI * 2;
       const r = minR + Math.random() * (maxR - minR);
@@ -998,31 +1663,231 @@ export class PlanetWorld3D {
     mesh.rotation.y = yaw;
     this.scene.add(mesh);
 
-    if (def.isSurface) {
+    const rec = {
+      typeId,
+      def,
+      mesh,
+      pos: new THREE.Vector3(x, y, z),
+      yaw,
+      mineTimer: 14,
+      readyTimer: typeId === 'food_grower' ? 28 : typeId === 'condenser' ? 18 : typeId === 'ore_extractor' ? 20 : 0,
+      readyProduct: typeId === 'food_grower' || typeId === 'condenser' || typeId === 'ore_extractor',
+      surfaceMeshes: []
+    };
+    mesh.userData.buildingRec = rec;
+    mesh.traverse((o) => {
+      if (o.isMesh) o.userData.buildingRec = rec;
+    });
+
+    if (mesh.userData.surfaceMeshes) {
+      rec.surfaceMeshes = mesh.userData.surfaceMeshes;
+      this.buildableSurfaces.push(...rec.surfaceMeshes);
+    } else if (def.isSurface) {
+      rec.surfaceMeshes = [mesh];
       this.buildableSurfaces.push(mesh);
     }
 
-    if (this.physics) {
+    this.placedBuildings.push(rec);
+
+    if (typeId === 'habitat' || typeId === 'glass_habitat') {
+      this.refreshHabitatConnections();
+    } else if (this.physics) {
       if (typeId === 'foundation') {
-        this.physics.addStaticBox(x, y, z, 4.0, 0.35, 4.0);
-      } else if (typeId === 'habitat') {
-        this.physics.addStaticBox(x, y, z, 4.0, 3.0, 4.0);
+        this.physics.addStaticBox(x, y, z, 4.0, 0.34, 4.0, yaw, rec, false);
       } else if (typeId === 'stairs') {
-        this.physics.addStaticRamp(x, y, z, 3.6, 3.0, 4.0, yaw);
+        this.physics.addStaticRamp(x, y, z, 3.6, 3.0, 4.0, yaw, rec);
+      } else if (typeId === 'biodome') {
+        this.physics.addHollowCylinder(x, y, z, 4.05, 4.45, 0.34, 4.2, yaw, 0.48, rec);
+        const stepX = x + Math.sin(yaw) * 4.55;
+        const stepZ = z + Math.cos(yaw) * 4.55;
+        this.physics.addStaticRamp(stepX, y - 0.6, stepZ, 2.4, 0.94, 1.6, yaw, rec);
+      } else if (typeId === 'crafter' || typeId === 'locker' || typeId === 'screen_ti' || typeId === 'food_grower') {
+        this.physics.addStaticCylinder(x, y, z, 0.62, 1.8, rec);
       } else {
-        const colRadius = typeId === 'biodome' || typeId === 'rocket' ? 3.2 : 1.25;
-        const colHeight = typeId === 'biodome' ? 3.6 : 2.8;
-        this.physics.addStaticCylinder(x, y, z, colRadius, colHeight);
+        const colRadius = typeId === 'rocket' ? 2.6 : 1.15;
+        const colHeight = 2.8;
+        this.physics.addStaticCylinder(x, y, z, colRadius, colHeight, rec);
       }
     }
-
-    const rec = { typeId, def, mesh, pos: new THREE.Vector3(x, y, z), yaw, mineTimer: 14 };
-    this.placedBuildings.push(rec);
 
     if (def.spawnsFriend) {
       this.spawnWildAxolotl(x + 3.5, Math.max(y + 1.2, this.waterLevel - 0.6), z + 3.5);
     }
     return rec;
+  }
+
+  removePlacedBuilding(rec) {
+    if (!rec) return false;
+    const idx = this.placedBuildings.indexOf(rec);
+    if (idx === -1) return false;
+    this.placedBuildings.splice(idx, 1);
+    this.scene.remove(rec.mesh);
+    if (rec.surfaceMeshes && rec.surfaceMeshes.length) {
+      this.buildableSurfaces = this.buildableSurfaces.filter((m) => !rec.surfaceMeshes.includes(m));
+    }
+    if (this.physics) {
+      this.physics.removeCollidersByOwner(rec);
+    }
+    if (rec.typeId === 'habitat' || rec.typeId === 'glass_habitat') {
+      this.refreshHabitatConnections();
+    }
+    return true;
+  }
+
+  // 隣接する居住モジュール＆全面ガラス居住区同士の間の壁を自動で開放し、1つの広大な連結基地にする！
+  refreshHabitatConnections() {
+    const habitats = this.placedBuildings.filter((b) => b.typeId === 'habitat' || b.typeId === 'glass_habitat');
+    const localSides = [
+      { key: 'front', lx: 0, lz: 1 },
+      { key: 'back', lx: 0, lz: -1 },
+      { key: 'left', lx: -1, lz: 0 },
+      { key: 'right', lx: 1, lz: 0 }
+    ];
+
+    for (const h of habitats) {
+      const walls = h.mesh.userData.walls;
+      if (!walls) continue;
+      const cos = Math.cos(h.yaw);
+      const sin = Math.sin(h.yaw);
+      const openSides = {};
+
+      for (const s of localSides) {
+        const wx = h.pos.x + (s.lx * cos + s.lz * sin) * GRID_SIZE;
+        const wz = h.pos.z + (-s.lx * sin + s.lz * cos) * GRID_SIZE;
+        const hasNeighbor = habitats.some(
+          (o) =>
+            o !== h &&
+            Math.abs(o.pos.x - wx) < 0.6 &&
+            Math.abs(o.pos.z - wz) < 0.6 &&
+            Math.abs(o.pos.y - h.pos.y) < 0.5
+        );
+        openSides[s.key] = hasNeighbor;
+        if (walls[s.key]) walls[s.key].visible = !hasNeighbor;
+      }
+
+      // 物理コライダーを中空＆連結壁に合わせて再構築
+      if (this.physics) {
+        this.physics.removeCollidersByOwner(h);
+        const { x, y, z } = h.pos;
+        const addLocalBox = (lx, ly, lz, sx, sy, sz, solidSides) => {
+          const bx = x + (lx * cos + lz * sin);
+          const bz = z + (-lx * sin + lz * cos);
+          this.physics.addStaticBox(bx, y + ly, bz, sx, sy, sz, h.yaw, h, solidSides);
+        };
+        // 床＆屋根（中を歩けて屋根にも登れる！）
+        addLocalBox(0, 0, 0, 4.0, 0.2, 4.0, false);
+        addLocalBox(0, 2.8, 0, 4.0, 0.22, 4.0, false);
+
+        // 繋がっていない壁だけ衝突判定を配置（前面＋背面の両方が幅2.16mのワイド入口＋スロープ付き！）
+        if (!openSides.left) addLocalBox(-1.92, 0.15, 0, 0.2, 2.75, 4.0, true);
+        if (!openSides.right) addLocalBox(1.92, 0.15, 0, 0.2, 2.75, 4.0, true);
+        if (!openSides.front) {
+          addLocalBox(-1.49, 0.15, 1.92, 0.82, 2.75, 0.2, true);
+          addLocalBox(1.49, 0.15, 1.92, 0.82, 2.75, 0.2, true);
+          const rampX = x + (2.5 * sin);
+          const rampZ = z + (2.5 * cos);
+          this.physics.addStaticRamp(rampX, y - 1.2, rampZ, 2.3, 1.4, 1.6, h.yaw, h);
+        }
+        if (!openSides.back) {
+          addLocalBox(-1.49, 0.15, -1.92, 0.82, 2.75, 0.2, true);
+          addLocalBox(1.49, 0.15, -1.92, 0.82, 2.75, 0.2, true);
+          const rampX = x - (2.5 * sin);
+          const rampZ = z - (2.5 * cos);
+          this.physics.addStaticRamp(rampX, y - 1.2, rampZ, 2.3, 1.4, 1.6, h.yaw + Math.PI, h);
+        }
+      }
+    }
+  }
+
+  // 宇宙ポッド・居住モジュール・保護ドームの自動スライドエアロック扉を滑らかに開閉
+  updateDoors(dt, playerPos) {
+    const animateDoor = (door, worldDoorPos, active = true) => {
+      if (!door) return;
+      const dist = active ? playerPos.distanceTo(worldDoorPos) : 99;
+      const target = dist < 5.5 ? 1 : 0;
+      door.openT += (target - door.openT) * Math.min(1, dt * 11.0);
+      const slide = door.openT * door.maxSlide;
+      const baseOffset = door.left.geometry.parameters.width * 0.5;
+      door.left.position.x = -baseOffset - slide;
+      door.right.position.x = baseOffset + slide;
+    };
+
+    if (this.podDoor) {
+      animateDoor(this.podDoor, this.podDoor.worldPos, true);
+    }
+
+    const tmpWorld = new THREE.Vector3();
+    for (const b of this.placedBuildings) {
+      const doors = b.mesh.userData.doors || (b.mesh.userData.door ? [b.mesh.userData.door] : []);
+      for (const door of doors) {
+        const wallVisible = !b.mesh.userData.walls || !door.wallKey || b.mesh.userData.walls[door.wallKey].visible;
+        tmpWorld.copy(door.localPos).applyAxisAngle(new THREE.Vector3(0, 1, 0), b.yaw).add(b.pos);
+        animateDoor(door, tmpWorld, wallVisible);
+      }
+    }
+  }
+
+  // プレイヤーが屋内（ポッド・居住モジュール・保護ドーム）にいるか判定
+  isPlayerIndoors(pos) {
+    // 1. 宇宙ポッド内
+    if (this.podBounds) {
+      const pb = this.podBounds;
+      if (
+        Math.abs(pos.x - pb.x) < pb.halfX &&
+        Math.abs(pos.z - pb.z) < pb.halfZ &&
+        pos.y >= pb.y - 0.1 &&
+        pos.y < pb.y + pb.height - 0.2
+      ) {
+        return { indoors: true, name: '着陸ポッド内' };
+      }
+    }
+    // 2. 設置済み居住モジュール・ガラス居住区・保護ドーム内
+    for (const b of this.placedBuildings) {
+      if (b.typeId === 'habitat' || b.typeId === 'glass_habitat') {
+        const dx = pos.x - b.pos.x;
+        const dz = pos.z - b.pos.z;
+        const cos = Math.cos(b.yaw);
+        const sin = Math.sin(b.yaw);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        if (Math.abs(lx) < 1.98 && Math.abs(lz) < 1.98 && pos.y >= b.pos.y - 0.1 && pos.y < b.pos.y + 2.75) {
+          return { indoors: true, name: b.typeId === 'glass_habitat' ? 'ガラス居住区内' : '居住モジュール内' };
+        }
+      } else if (b.typeId === 'biodome') {
+        const dist = Math.hypot(pos.x - b.pos.x, pos.z - b.pos.z);
+        if (dist < 4.2 && pos.y >= b.pos.y - 0.1 && pos.y < b.pos.y + 4.2) {
+          return { indoors: true, name: 'バイオドーム内' };
+        }
+      }
+    }
+    return { indoors: false, name: '' };
+  }
+
+  // 原作名物：ロケット発射台から本物のテラフォーミングロケットを軌道へ打ち上げる！
+  launchRocketFromPad(padRec) {
+    const g = new THREE.Group();
+    g.position.set(padRec.pos.x, padRec.pos.y + 1.2, padRec.pos.z);
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.75, 0.95, 5.8, 14),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, map: METAL_TEX, metalness: 0.4, roughness: 0.3 })
+    );
+    body.position.y = 2.9;
+    g.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.75, 2.0, 14), new THREE.MeshStandardMaterial({ color: 0xff595e, roughness: 0.35 }));
+    nose.position.y = 6.8;
+    g.add(nose);
+    const flame = new THREE.Mesh(
+      new THREE.ConeGeometry(1.1, 4.2, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.92 })
+    );
+    flame.rotation.x = Math.PI;
+    flame.position.y = -1.8;
+    g.add(flame);
+    const light = new THREE.PointLight(0xff9f1c, 12, 45);
+    light.position.y = -1.2;
+    g.add(light);
+    this.scene.add(g);
+    this.launchedRockets.push({ mesh: g, flame, velY: 2.5, age: 0 });
   }
 
   spawnWildAxolotl(x, y, z) {
@@ -1036,19 +1901,28 @@ export class PlanetWorld3D {
     });
   }
 
-  update(dt, progress, waterMetric, isPlayerUnderwater) {
+  update(dt, ti, isPlayerUnderwater) {
     this.time += dt;
-    const p = Math.max(0, Math.min(1, progress));
+    const tVal = Math.max(0, ti || 0);
 
-    // 水位＆波紋スクロール
-    const waterRatio = Math.min(1, (waterMetric / 550) * 0.7 + Math.max(0, (p - 0.16) / 0.65) * 0.3);
-    this.waterLevel = -6.5 + waterRatio * 7.85;
+    // === 15段階ステージに100%同期した惑星の3D視覚進化 ===
+    // STAGE 4 Liquid Water (1250) → STAGE 5 Lakes (2100) で湖が満水！
+    const lakeT = Math.max(0, Math.min(1, (tVal - 1150) / 1150));
+    this.waterLevel = -6.5 + lakeT * 7.85;
     this.waterMesh.position.y = this.waterLevel;
     this.waterMesh.visible = this.waterLevel > -6.1;
     this.waterNormalTex.offset.x += dt * 0.04;
     this.waterNormalTex.offset.y += dt * 0.025;
 
-    // 空・スカイドーム・雲・フォグ
+    // STAGE 1 Blue Sky (175) → STAGE 2 Clouds (380) ＋ 昼夜サイクル（約4.5分で1日）！
+    const dayPhase = (this.time * 0.022 + 0.45) % (Math.PI * 2); // 朝〜昼スタート
+    const sunElev = Math.sin(dayPhase); // -1(深夜) 〜 +1(正午)
+    const dayFactor = Math.max(0.22, Math.min(1.0, (sunElev + 0.45) / 1.1));
+    this.dayFactor = dayFactor;
+    if (this.starMat) this.starMat.opacity = Math.max(0, Math.min(0.9, (0.42 - sunElev) * 1.4));
+    if (this.skyPlanets) this.skyPlanets.visible = !isPlayerUnderwater;
+
+    const skyT = Math.max(0, Math.min(1, (tVal - 80) / 420));
     if (isPlayerUnderwater) {
       this.skyDome.visible = false;
       this.scene.background.copy(this.underwaterCol);
@@ -1057,32 +1931,35 @@ export class PlanetWorld3D {
     } else {
       this.skyDome.visible = true;
       const sky = new THREE.Color();
-      if (p < 0.35) sky.copy(this.skyRed).lerp(this.skyWarm, p / 0.35);
-      else sky.copy(this.skyWarm).lerp(this.skyBlue, (p - 0.35) / 0.65);
+      if (skyT < 0.45) sky.copy(this.skyRed).lerp(this.skyWarm, skyT / 0.45);
+      else sky.copy(this.skyWarm).lerp(this.skyBlue, (skyT - 0.45) / 0.55);
+      sky.multiplyScalar(dayFactor);
       this.scene.background.copy(sky);
       this.scene.fog.color.copy(sky);
-      this.scene.fog.density = 0.0085 - p * 0.0038;
+      this.scene.fog.density = 0.0085 - skyT * 0.0038;
 
       this.skyUniforms.topColor.value.copy(sky).multiplyScalar(0.65);
-      this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color(0xfff1e0), 0.35);
+      this.skyUniforms.horizonColor.value.copy(sky).lerp(new THREE.Color(0xfff1e0).multiplyScalar(dayFactor), 0.35);
     }
 
-    this.cloudMat.opacity = Math.max(0, Math.min(0.75, (p - 0.12) * 1.4));
+    // STAGE 2 Clouds (380〜)
+    const cloudT = Math.max(0, Math.min(1, (tVal - 320) / 360));
+    this.cloudMat.opacity = cloudT * 0.78;
     for (const c of this.clouds) {
       c.group.position.x += c.speed * dt;
       if (c.group.position.x > 110) c.group.position.x = -110;
     }
 
-    // 大地のリアルなマルチバイオーム緑化（変化があった時だけ頂点カラー再計算）
-    const greenT = Math.max(0, Math.min(1, (p - 0.36) / 0.56));
+    // STAGE 6 Moss (3400〜5200) で大地が緑化！
+    const greenT = Math.max(0, Math.min(1, (tVal - 3100) / 2200));
     if (Math.abs(greenT - this.lastGreenT) > 0.015) {
       this.lastGreenT = greenT;
       this._updateTerrainBiomeColors(greenT);
     }
     this.rockMat.color.setRGB(0.48 - greenT * 0.15, 0.29 + greenT * 0.14, 0.22 + greenT * 0.14);
 
-    // 恵みの雨
-    const rainOn = p > 0.22 && p < 0.88 && !isPlayerUnderwater;
+    // STAGE 3 Rain (720〜4500) で恵みの雨！
+    const rainOn = tVal > 700 && tVal < 4800 && !isPlayerUnderwater;
     this.rainMat.opacity = rainOn ? 0.48 : 0.0;
     if (rainOn) {
       const rPos = this.rainPoints.geometry.attributes.position;
@@ -1094,19 +1971,74 @@ export class PlanetWorld3D {
       rPos.needsUpdate = true;
     }
 
-    // 木々・水草成長
+    // STAGE 7 Flora (5200) → STAGE 8 Trees (7800) で木々・水草・野花が成長！
+    const floraT = Math.max(0, Math.min(1.4, (tVal - 4800) / 3600));
     for (const t of this.landTrees) {
-      t.group.scale.setScalar(Math.max(0.001, Math.min(1, (p - t.threshold) * 5.0)));
+      const s = Math.max(0.001, Math.min(1.35, (floraT - (t.threshold - 0.5) * 0.8) * 1.5));
+      t.group.scale.setScalar(s);
     }
     for (const k of this.waterKelp) {
-      const s = Math.max(0.001, Math.min(1, (p - k.threshold) * 5.0));
+      const s = Math.max(0.001, Math.min(1.15, (floraT - (k.threshold - 0.48) * 0.7) * 1.6));
       k.mesh.scale.set(s, s, s);
       k.mesh.position.y = k.baseY + (k.h * 0.46) * s;
       k.mesh.rotation.z = Math.sin(this.time * 1.5 + k.phase) * 0.14;
     }
+    const flowerS = Math.max(0.001, Math.min(1, (tVal - 7600) / 2200));
+    for (const fl of this.flowers) fl.scale.setScalar(flowerS);
 
-    // 仲間ウーパー
-    const targetWild = p >= 1.0 ? 8 : p >= 0.72 ? 4 : p >= 0.5 ? 2 : 0;
+    // STAGE 9 Insects (11500〜)：3D蝶が舞う！
+    const showButterflies = tVal >= 11500;
+    for (const bf of this.butterflies) {
+      bf.group.visible = showButterflies;
+      if (!showButterflies) continue;
+      bf.angle += dt * bf.speed;
+      const bx = bf.homeX + Math.cos(bf.angle) * bf.radius;
+      const bz = bf.homeZ + Math.sin(bf.angle) * bf.radius;
+      const by = Math.max(getTerrainY(bx, bz), this.waterLevel) + 1.8 + Math.sin(this.time * 2.6 + bf.phase) * 0.7;
+      bf.group.position.set(bx, by, bz);
+      bf.group.rotation.y = -bf.angle;
+      const flap = Math.sin(this.time * 16 + bf.phase) * 0.75;
+      bf.wL.rotation.y = flap;
+      bf.wR.rotation.y = -flap;
+    }
+
+    // STAGE 11 Fish (24000〜)：湖の中を魚群が泳ぐ！
+    const showFish = tVal >= 24000 && this.waterLevel > 0.2;
+    for (const f of this.fishList) {
+      f.group.visible = showFish;
+      if (!showFish) continue;
+      f.angle += dt * f.speed;
+      const fx = f.homeX + Math.cos(f.angle) * f.radius;
+      const fz = f.homeZ + Math.sin(f.angle) * f.radius;
+      const fy = Math.max(getTerrainY(fx, fz) + 0.45, this.waterLevel - f.depth);
+      const dx = fx - f.group.position.x;
+      const dz = fz - f.group.position.z;
+      f.group.position.set(fx, fy, fz);
+      f.group.rotation.y = Math.atan2(dx, dz);
+      f.tail.rotation.y = Math.PI / 2 + Math.sin(this.time * 14 + f.angle) * 0.45;
+    }
+
+    // STAGE 12 Amphibians (35000〜)：蓮の葉＆蓮の花が湖面に浮かぶ！
+    const showLotus = tVal >= 35000 && this.waterLevel > 0.5;
+    for (const l of this.lotusPads) {
+      l.group.visible = showLotus;
+      if (showLotus) {
+        l.group.position.y = this.waterLevel + 0.04 + Math.sin(this.time * 1.6 + l.phase) * 0.03;
+      }
+    }
+
+    // STAGE 13 Mammals (52000〜)：極光オーロラが空に輝く！
+    const auroraT = Math.max(0, Math.min(1, (tVal - 52000) / 14000));
+    this.auroraMesh.visible = auroraT > 0.01 && !isPlayerUnderwater;
+    if (this.auroraMesh.visible) {
+      this.auroraMat.opacity = auroraT * (0.22 + Math.sin(this.time * 0.8) * 0.06);
+      this.auroraMesh.rotation.y += dt * 0.04;
+      const hue = (0.42 + Math.sin(this.time * 0.25) * 0.14 + 1) % 1;
+      this.auroraMat.color.setHSL(hue, 0.85, 0.6);
+    }
+
+    // 仲間ウーパー（STAGE 7〜STAGE 12〜14 で賑やかに！）
+    const targetWild = tVal >= 35000 ? 14 : tVal >= 16500 ? 8 : tVal >= 7800 ? 4 : tVal >= 5200 ? 2 : 0;
     while (this.wildAxolotls.length < targetWild) {
       const a = Math.random() * Math.PI * 2;
       const r = 24 + Math.random() * 18;
@@ -1125,19 +2057,48 @@ export class PlanetWorld3D {
       w.axo.update(dt, 4.2);
     }
 
-    // 建築物アニメーション＆自動採掘ドリルの資源生成
+    // 打ち上げロケットの軌道上昇アニメーション
+    for (let i = this.launchedRockets.length - 1; i >= 0; i--) {
+      const r = this.launchedRockets[i];
+      r.age += dt;
+      r.velY += dt * 16.5;
+      r.mesh.position.y += r.velY * dt;
+      r.mesh.rotation.y += dt * 0.8;
+      r.flame.scale.set(1 + Math.sin(this.time * 40) * 0.15, 1 + Math.cos(this.time * 32) * 0.25, 1);
+      if (r.age > 11) {
+        this.scene.remove(r.mesh);
+        this.launchedRockets.splice(i, 1);
+      }
+    }
+
+    // 建築物アニメーション・自動採掘・食料栽培・大気水回収
     for (const b of this.placedBuildings) {
       for (const ap of b.mesh.userData.animParts || []) {
         ap.obj.rotation[ap.axis] += dt * ap.speed;
       }
-      if (b.def.minesResource && this.resourceNodes.length < 220) {
+      if (b.def.minesResource && this.resourceNodes.length < 280) {
         b.mineTimer -= dt;
         if (b.mineTimer <= 0) {
-          b.mineTimer = 15;
-          const pool = ['titanium', 'silicon', 'cobalt', 'ice', 'iridium'];
+          b.mineTimer = 14;
+          const pool = ['iron', 'titanium', 'silicon', 'magnesium', 'cobalt', 'aluminum', 'iridium'];
           const popVel = new THREE.Vector3((Math.random() - 0.5) * 7, 7.5 + Math.random() * 3, (Math.random() - 0.5) * 7);
           this.spawnResource(pool[Math.floor(Math.random() * pool.length)], new THREE.Vector3(b.pos.x, b.pos.y + 2.2, b.pos.z), popVel);
         }
+      }
+      if (b.typeId === 'food_grower') {
+        if (!b.readyProduct) {
+          b.readyTimer -= dt;
+          if (b.readyTimer <= 0) b.readyProduct = true;
+        }
+        const crop = b.mesh.userData.cropMesh;
+        if (crop) {
+          const growT = b.readyProduct ? 1.0 : Math.max(0.25, 1 - b.readyTimer / 28);
+          crop.scale.setScalar(growT * (b.readyProduct ? 1.1 + Math.sin(this.time * 4) * 0.08 : 1));
+        }
+      }
+      if ((b.typeId === 'condenser' || b.typeId === 'ore_extractor') && !b.readyProduct) {
+        b.readyTimer -= dt;
+        if (b.readyTimer <= 0) b.readyProduct = true;
       }
     }
 

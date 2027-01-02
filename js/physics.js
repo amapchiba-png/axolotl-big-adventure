@@ -5,35 +5,65 @@ export class PhysicsWorld {
   constructor(getTerrainY) {
     this.getTerrainY = getTerrainY;
     this.gravity = 19.6; // リアルかつゲームとして心地よい重力加速度
-    this.staticColliders = []; // { x, y, z, radius, height } 円柱コライダー
-    this.staticBoxes = []; // { minX, maxX, minY, maxY, minZ, maxZ } 足場・居住モジュール用ボックス
-    this.staticRamps = []; // { x, y, z, width, height, length, yaw } 歩いて登れる階段スロープ
+    this.staticColliders = []; // { x, y, z, radius, height, owner } 円柱コライダー
+    this.staticBoxes = []; // { x, y, z, halfX, halfZ, minY, maxY, yaw, solidSides, owner } 回転対応ボックス
+    this.staticRamps = []; // { x, y, z, width, height, length, yaw, owner } 歩いて登れる階段スロープ
+    this.hollowCylinders = []; // { x, y, z, innerR, outerR, floorY, height, doorYaw, doorHalfAngle, owner } 保護ドーム等
     this.bodies = []; // 動的剛体
   }
 
-  addStaticCylinder(x, baseY, z, radius, height) {
-    const col = { x, y: baseY, z, radius, height };
+  addStaticCylinder(x, baseY, z, radius, height, owner = null) {
+    const col = { x, y: baseY, z, radius, height, owner };
     this.staticColliders.push(col);
     return col;
   }
 
-  addStaticBox(x, baseY, z, sizeX, sizeY, sizeZ) {
+  addStaticBox(x, baseY, z, sizeX, sizeY, sizeZ, yaw = 0, owner = null, solidSides = true) {
     const box = {
-      minX: x - sizeX * 0.5,
-      maxX: x + sizeX * 0.5,
+      x,
+      y: baseY,
+      z,
+      halfX: sizeX * 0.5,
+      halfZ: sizeZ * 0.5,
       minY: baseY,
       maxY: baseY + sizeY,
-      minZ: z - sizeZ * 0.5,
-      maxZ: z + sizeZ * 0.5
+      yaw,
+      solidSides,
+      owner
     };
     this.staticBoxes.push(box);
     return box;
   }
 
-  addStaticRamp(x, baseY, z, width, height, length, yaw = 0) {
-    const ramp = { x, y: baseY, z, width, height, length, yaw };
+  addStaticRamp(x, baseY, z, width, height, length, yaw = 0, owner = null) {
+    const ramp = { x, y: baseY, z, width, height, length, yaw, owner };
     this.staticRamps.push(ramp);
     return ramp;
+  }
+
+  addHollowCylinder(x, baseY, z, innerR, outerR, floorThickness, height, doorYaw = 0, doorHalfAngle = 0.42, owner = null) {
+    const hc = {
+      x,
+      y: baseY,
+      z,
+      innerR,
+      outerR,
+      floorY: baseY + floorThickness,
+      height,
+      doorYaw,
+      doorHalfAngle,
+      owner
+    };
+    this.hollowCylinders.push(hc);
+    return hc;
+  }
+
+  removeCollidersByOwner(owner) {
+    if (!owner) return;
+    this.staticColliders = this.staticColliders.filter((c) => c.owner !== owner);
+    this.staticBoxes = this.staticBoxes.filter((b) => b.owner !== owner);
+    this.staticRamps = this.staticRamps.filter((r) => r.owner !== owner);
+    this.hollowCylinders = this.hollowCylinders.filter((h) => h.owner !== owner);
   }
 
   addDynamicBody(opts) {
@@ -73,23 +103,23 @@ export class PhysicsWorld {
     return new THREE.Vector3(hL - hR, 2 * e, hD - hU).normalize();
   }
 
-  // プレイヤーと静的コライダー（円柱・足場ボックス・階段スロープ）の衝突解決
-  resolvePlayerCollisions(pos, vel, playerRadius = 0.6, playerHeight = 1.6) {
+  // プレイヤーと静的コライダー（円柱・回転ボックス・階段スロープ・中空ドーム）の衝突解決
+  resolvePlayerCollisions(pos, vel, playerRadius = 0.32, playerHeight = 1.65) {
     let stoodOnCollider = false;
 
     // 1. 階段スロープ（ジャンプなしで滑らかに登り降りできる！）
     for (const r of this.staticRamps) {
       const dx = pos.x - r.x;
       const dz = pos.z - r.z;
-      const cos = Math.cos(-r.yaw);
-      const sin = Math.sin(-r.yaw);
+      const cos = Math.cos(r.yaw);
+      const sin = Math.sin(r.yaw);
       const lx = dx * cos - dz * sin;
       const lz = dx * sin + dz * cos;
       if (Math.abs(lx) <= r.width * 0.55 && Math.abs(lz) <= r.length * 0.55) {
         // lz: +length/2 (下端) → -length/2 (上端) へ線形上昇
         const t = Math.max(0, Math.min(1, (r.length * 0.5 - lz) / r.length));
         const rampY = r.y + t * r.height;
-        if (pos.y >= rampY - 0.85 && pos.y <= rampY + 0.65 && vel.y <= 1.2) {
+        if (pos.y >= rampY - 1.1 && pos.y <= rampY + 0.65 && vel.y <= 1.5) {
           pos.y = rampY;
           if (vel.y < 0) vel.y = 0;
           stoodOnCollider = true;
@@ -97,33 +127,97 @@ export class PhysicsWorld {
       }
     }
 
-    // 2. 足場＆居住モジュール（ボックス上面に乗れる＆側面押し戻し）
+    // 2. 回転対応ボックス（足場・居住モジュールの床/屋根/壁・ポッド床/壁）
     for (const b of this.staticBoxes) {
-      const inX = pos.x >= b.minX - playerRadius * 0.4 && pos.x <= b.maxX + playerRadius * 0.4;
-      const inZ = pos.z >= b.minZ - playerRadius * 0.4 && pos.z <= b.maxZ + playerRadius * 0.4;
-      if (!inX || !inZ) continue;
+      const dx = pos.x - b.x;
+      const dz = pos.z - b.z;
+      const cos = Math.cos(b.yaw);
+      const sin = Math.sin(b.yaw);
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
 
-      if (pos.y >= b.maxY - 0.65 && pos.y <= b.maxY + 0.4 && vel.y <= 0.6) {
+      const marginX = b.halfX + playerRadius;
+      const marginZ = b.halfZ + playerRadius;
+      if (Math.abs(lx) > marginX || Math.abs(lz) > marginZ) continue;
+
+      const onTopArea = Math.abs(lx) <= b.halfX + playerRadius * 0.45 && Math.abs(lz) <= b.halfZ + playerRadius * 0.45;
+      const boxHeight = b.maxY - b.minY;
+      const stepUp = b.solidSides ? 0.55 : 0.9;
+
+      // 上面に乗る（床スラブは段差0.9mまでジャンプなしでスムーズにステップアップ！）
+      if (onTopArea && pos.y >= b.maxY - stepUp && pos.y <= b.maxY + 0.35 && vel.y <= 1.0) {
         pos.y = b.maxY;
         if (vel.y < 0) vel.y = 0;
         stoodOnCollider = true;
-      } else if (pos.y < b.maxY - 0.5 && pos.y + playerHeight > b.minY + 0.15) {
-        // 薄い足場デッキの下はくぐれるが、居住モジュール等の側面は押し戻す
-        if (b.maxY - b.minY > 0.9) {
-          const dLeft = Math.abs(pos.x - (b.minX - playerRadius));
-          const dRight = Math.abs(pos.x - (b.maxX + playerRadius));
-          const dBack = Math.abs(pos.z - (b.minZ - playerRadius));
-          const dFront = Math.abs(pos.z - (b.maxZ + playerRadius));
-          const m = Math.min(dLeft, dRight, dBack, dFront);
-          if (m === dLeft) pos.x = b.minX - playerRadius;
-          else if (m === dRight) pos.x = b.maxX + playerRadius;
-          else if (m === dBack) pos.z = b.minZ - playerRadius;
-          else pos.z = b.maxZ + playerRadius;
+        continue;
+      }
+
+      // 下面（天井）に頭をぶつける
+      if (onTopArea && pos.y + playerHeight > b.minY && pos.y < b.minY - 0.25 && vel.y > 0) {
+        pos.y = b.minY - playerHeight;
+        vel.y = 0;
+        continue;
+      }
+
+      // 側面押し戻し（壁や厚い構造物）
+      if (b.solidSides && boxHeight > 0.45 && pos.y < b.maxY - 0.45 && pos.y + playerHeight > b.minY + 0.12) {
+        const penX = marginX - Math.abs(lx);
+        const penZ = marginZ - Math.abs(lz);
+        let nlx = lx;
+        let nlz = lz;
+        if (penX < penZ) {
+          nlx = lx >= 0 ? marginX : -marginX;
+        } else {
+          nlz = lz >= 0 ? marginZ : -marginZ;
+        }
+        pos.x = b.x + (nlx * cos + nlz * sin);
+        pos.z = b.z + (-nlx * sin + nlz * cos);
+      }
+    }
+
+    // 3. 中空円筒ドーム（ウーパー保護ドーム：入口から中へ歩いて入れる！）
+    for (const h of this.hollowCylinders) {
+      const dx = pos.x - h.x;
+      const dz = pos.z - h.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist > h.outerR + playerRadius + 0.2) continue;
+
+      // 床面に乗る
+      if (dist <= h.outerR + 0.15 && pos.y >= h.floorY - 0.65 && pos.y <= h.floorY + 0.35 && vel.y <= 0.8) {
+        pos.y = h.floorY;
+        if (vel.y < 0) vel.y = 0;
+        stoodOnCollider = true;
+      }
+
+      // ドーム内部の天井カーブ制限
+      if (dist < h.innerR && pos.y >= h.y && pos.y <= h.floorY + h.height) {
+        const domeCeil = h.floorY + Math.sqrt(Math.max(0.25, h.outerR * h.outerR - dist * dist));
+        if (pos.y + playerHeight > domeCeil && vel.y > 0) {
+          pos.y = domeCeil - playerHeight;
+          vel.y = 0;
+        }
+      }
+
+      // 外壁リング判定（入口方向 doorYaw ± doorHalfAngle は開放！）
+      if (pos.y >= h.y && pos.y < h.floorY + h.height - 0.2 && pos.y + playerHeight > h.floorY + 0.1) {
+        // 入口角度（ローカル +Z 方向が yaw=0 の基準: atan2(dx, dz)）
+        const ang = Math.atan2(dx, dz);
+        let diff = ang - h.doorYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+
+        const inDoorway = Math.abs(diff) < h.doorHalfAngle && pos.y < h.floorY + 2.35;
+        if (!inDoorway && dist > h.innerR - playerRadius && dist < h.outerR + playerRadius) {
+          const midR = (h.innerR + h.outerR) * 0.5;
+          const targetR = dist < midR ? h.innerR - playerRadius : h.outerR + playerRadius;
+          const safeDist = dist || 0.001;
+          pos.x = h.x + (dx / safeDist) * targetR;
+          pos.z = h.z + (dz / safeDist) * targetR;
         }
       }
     }
 
-    // 3. 円柱コライダー（岩・ポッド・その他設備）
+    // 4. 円柱コライダー（岩・その他設備）
     for (const c of this.staticColliders) {
       const dx = pos.x - c.x;
       const dz = pos.z - c.z;

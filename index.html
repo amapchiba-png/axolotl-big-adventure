@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ウーパー・プラネットクラフター 〜新天地アクア・ノヴァ〜</title>
+  <title>THE PLANET CRAFTER — 惑星プライム・テラフォーミング計画</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Quicksand:wght@600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="crafter.css" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script type="importmap">
@@ -27,8 +27,14 @@
       <div class="ch-dot"></div>
     </div>
 
-    <!-- 右上常設コントロール（更新・オンライン・通信・ガイド・音） -->
+    <!-- 右上常設コントロール（持ち物・クラフト・設計図・解体・ライト・更新・オンライン・通信・ガイド・音） -->
     <div class="top-controls">
+      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.0.1</span>
+      <button id="btn-inventory" class="icon-btn hidden" title="バックパック＆装備 [I]">🎒</button>
+      <button id="btn-crafter" class="icon-btn hidden" title="クラフトステーション [C]">⚒️</button>
+      <button id="btn-blueprint" class="icon-btn hidden" title="設計図・建築メニュー [B / Tab]">🛠️</button>
+      <button id="btn-deconstruct" class="icon-btn hidden" title="解体モード切替 [X]">🔨</button>
+      <button id="btn-light" class="icon-btn hidden" title="フラッシュライト ON/OFF [L]">🔦</button>
       <button id="btn-refresh" class="icon-btn" title="ゲームを最新に更新">🔄</button>
       <button id="btn-online" class="icon-btn hidden" title="オンライン協力プレイ">🌐</button>
       <button id="btn-comms" class="icon-btn hidden" title="受信メッセージ">📡</button>
@@ -38,17 +44,32 @@
 
     <!-- HUD -->
     <div id="hud" class="hud hidden">
-      <!-- 左上：酸素・電力・環境状態・インベントリ -->
+      <!-- 左上：体力・酸素・水分・空腹・電力・バックパック -->
       <div class="hud-left">
         <div class="panel vital-panel">
           <div class="env-row">
             <span class="env-badge" id="env-badge">🏜️ 陸地（歩行）</span>
-            <span class="online-pill hidden" id="online-pill">🌐 接続中: <strong id="online-count">1</strong>人</span>
+            <span class="online-pill hidden" id="online-pill">🌐 <strong id="online-count">1</strong>人</span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-label hp-color">❤️ HP</span>
+            <div class="bar-track"><div class="bar-fill hp-fill" id="hp-fill"></div></div>
+            <span class="vital-val" id="hp-text">100</span>
           </div>
           <div class="vital-row">
             <span class="vital-label o2-color">🫧 O2</span>
             <div class="bar-track"><div class="bar-fill o2-fill" id="o2-fill"></div></div>
-            <span class="vital-val" id="o2-text">100%</span>
+            <span class="vital-val" id="o2-text">100</span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-label water-color">💧 水分</span>
+            <div class="bar-track"><div class="bar-fill water-fill" id="water-fill"></div></div>
+            <span class="vital-val" id="water-text">100%</span>
+          </div>
+          <div class="vital-row">
+            <span class="vital-label food-color">🍎 空腹</span>
+            <div class="bar-track"><div class="bar-fill food-fill" id="food-fill"></div></div>
+            <span class="vital-val" id="food-text">100%</span>
           </div>
           <div class="vital-row">
             <span class="vital-label pwr-color">⚡ 電力</span>
@@ -58,58 +79,69 @@
         </div>
 
         <div class="panel inv-panel">
-          <div class="panel-title">🎒 惑星の資源</div>
-          <div class="inv-grid">
-            <div class="inv-item"><span>❄️ 氷塊</span><strong id="inv-ice">0</strong></div>
-            <div class="inv-item"><span>⚙️ チタン</span><strong id="inv-titanium">0</strong></div>
-            <div class="inv-item"><span>🫧 酸素鉱</span><strong id="inv-cobalt">0</strong></div>
-            <div class="inv-item"><span>🧲 シリコン</span><strong id="inv-silicon">0</strong></div>
-            <div class="inv-item"><span>🌱 胞子</span><strong id="inv-seed">0</strong></div>
-            <div class="inv-item"><span>💎 熱核</span><strong id="inv-iridium">0</strong></div>
+          <div class="panel-title-row">
+            <span class="panel-title">🎒 バックパック</span>
+            <span class="bag-cap" id="bag-cap">0 / 16</span>
           </div>
+          <div class="quick-consumables">
+            <span class="qc-chip" title="[V] 酸素カプセル使用">[V]🫧<strong id="qc-o2">1</strong></span>
+            <span class="qc-chip" title="[H] 水ボトル使用">[H]💧<strong id="qc-water">1</strong></span>
+            <span class="qc-chip" title="[J] 宇宙食使用">[J]🍱<strong id="qc-food">1</strong></span>
+          </div>
+          <div class="inv-grid" id="inv-grid"></div>
         </div>
       </div>
 
       <!-- 右上：惑星テラフォーミング指数 (Ti) パネル -->
       <div class="hud-right">
         <div class="panel lti-panel">
-          <div class="lti-stage-badge" id="lti-stage">STAGE 0: 荒涼とした赤い惑星</div>
+          <div class="lti-stage-badge" id="lti-stage">STAGE 0: 不毛の赤い惑星</div>
           <div class="lti-main">
-            <span class="lti-label">Ti (惑星テラフォーミング指数)</span>
-            <strong class="lti-value" id="lti-value">0.0</strong>
+            <span class="lti-label">Ti (Terraformation Index) <strong class="rocket-mult" id="rocket-mult">🚀 ×1.0</strong></span>
+            <strong class="lti-value" id="lti-value">0.0 kTi</strong>
             <span class="lti-rate" id="lti-rate">+0.0 /秒</span>
           </div>
           <div class="lti-progress-track">
             <div class="lti-progress-fill" id="lti-progress-fill"></div>
           </div>
-          <div class="lti-next" id="lti-next">次の変化: 青い空の誕生 (160 Ti)</div>
+          <div class="lti-next" id="lti-next">次の変化: 青い空 (175 kTi)</div>
 
           <div class="metrics-grid">
-            <div class="metric-row"><span>🔥 熱量</span><strong id="m-heat">0.0</strong></div>
-            <div class="metric-row"><span>🫧 酸素</span><strong id="m-oxygen">0.0</strong></div>
-            <div class="metric-row"><span>💧 水量</span><strong id="m-water">0.0</strong></div>
-            <div class="metric-row"><span>🌿 生態系</span><strong id="m-biomass">0.0</strong></div>
+            <div class="metric-row"><span>🔥 熱量</span><strong id="m-heat">0.0 nK</strong></div>
+            <div class="metric-row"><span>💨 気圧</span><strong id="m-pressure">0.0 nPa</strong></div>
+            <div class="metric-row"><span>🫧 酸素</span><strong id="m-oxygen">0.0 ppt</strong></div>
+            <div class="metric-row"><span>🌿 生物</span><strong id="m-biomass">0.0 kg</strong></div>
           </div>
-          <div class="next-unlock" id="next-unlock">🔓 次解放: 大気凝縮機 (90 Ti)</div>
+          <div class="next-unlock" id="next-unlock">🔓 次解放: 進捗モニター (40 kTi)</div>
         </div>
       </div>
 
-      <!-- 上部中央：コンパス＆バイオーム座標 -->
+      <!-- 上部中央：コンパス＆ランドマーク方位＆バイオーム座標 -->
       <div class="compass-bar" id="compass-bar">
         <span class="compass-dir" id="compass-dir">N</span>
-        <span class="compass-biome" id="compass-biome">中央：不時着盆地</span>
+        <span class="compass-biome" id="compass-biome">着陸地点（中央盆地）</span>
         <span class="compass-coords" id="compass-coords">X:0 Y:4 Z:4</span>
+        <span class="compass-wp" id="compass-wp">🏠 0m</span>
+      </div>
+
+      <!-- 右下：GPS衛星ミニマップレーダー（GPS衛星打上げで解放！） -->
+      <div class="gps-radar hidden" id="gps-radar">
+        <canvas id="gps-canvas" width="136" height="136"></canvas>
+        <div class="gps-label">🛰️ GPS PLANET RADAR</div>
       </div>
 
       <!-- 一人称マウスロック案内 -->
       <div class="lock-hint" id="lock-hint">
-        🖱️ 画面クリックで一人称視点ロック（Escで解除 / R:回転 / T:スナップ）
+        🖱️ 画面クリックで視点ロック（E:操作 / I:持ち物 / C:クラフト / B:設計図 / X:解体 / L:ライト）
       </div>
 
       <!-- 中央下：ターゲット案内・建築モード表示・トースト -->
       <div class="center-prompt hidden" id="center-prompt">[クリック / F] 採取する</div>
       <div class="build-mode-banner hidden" id="build-mode-banner">
-        🛠️ 建築: <strong id="build-selected-name">金属足場</strong> — クリック/F配置 | R回転 | Tスナップ | 右クリック解除
+        🛠️ 建築: <strong id="build-selected-name">金属足場</strong> — クリック/F配置 | R回転 | ホイール切替 | Tスナップ | 右クリック解除
+      </div>
+      <div class="deconstruct-banner hidden" id="deconstruct-banner">
+        🔨 <strong>解体モード</strong> — 設備に照準を合わせて左クリック/Fで解体（資源100%返却） | X / 右クリックで解除
       </div>
       <div class="toast-stack" id="toast-stack"></div>
 
@@ -158,6 +190,7 @@
           <button class="mini-btn" id="btn-send-chat" type="button">送信</button>
         </div>
 
+        <button class="danger-btn hidden" id="btn-leave-room" style="margin-bottom:8px;">🚪 ルームから退出する</button>
         <button class="secondary-btn" id="btn-close-online">ゲームへ戻る</button>
       </div>
     </div>
@@ -165,9 +198,109 @@
     <!-- 通信メッセージモーダル -->
     <div id="comms-modal" class="overlay hidden">
       <div class="glass-card comms-card">
-        <h2 class="modal-title">📡 地球脱出船・開拓通信ログ</h2>
+        <h2 class="modal-title">📡 軌道通信ログ (Sentinels Corp)</h2>
         <div class="comms-list" id="comms-list"></div>
         <button class="primary-btn" id="btn-close-comms">閉じる</button>
+      </div>
+    </div>
+
+    <!-- 設計図・建築メニューモーダル (B / Tab) -->
+    <div id="blueprint-modal" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">🛠️ 設計図・建築メニュー (全31設備)</h2>
+          <button class="mini-btn o2-craft-btn" id="btn-craft-o2" type="button">🫧 酸素カプセル即時使用 [V]</button>
+        </div>
+        <div class="bp-grid" id="bp-grid"></div>
+        <div class="bp-footer">
+          <span class="bp-hint">💡 居住モジュール・ガラス居住区同士を隣に置くと自動で連結！屋内にクラフト台・ロッカー・食料栽培機を置けます</span>
+          <button class="primary-btn bp-close-btn" id="btn-close-blueprint">閉じる (B / Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- クラフトステーションモーダル (C / [E] at クラフト台) -->
+    <div id="crafter-modal" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">⚒️ クラフトステーション（消耗品＆装備強化）</h2>
+          <span class="bag-cap" id="crafter-bag-cap">バックパック: 0 / 16</span>
+        </div>
+        <div class="bp-grid" id="crafter-grid"></div>
+        <div class="bp-footer">
+          <span class="bp-hint">💡 装備（バックパック・酸素タンク・ブーツ・ジェットパック・浄水フィルター）を強化すると探索が劇的に快適に！</span>
+          <button class="primary-btn bp-close-btn" id="btn-close-crafter">閉じる (C / Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- バックパック＆装備モーダル (I) -->
+    <div id="inventory-modal" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">🎒 バックパック＆装備ステータス</h2>
+          <span class="bag-cap" id="inv-modal-cap">所持数: 0 / 16</span>
+        </div>
+        <div class="gear-strip" id="gear-strip"></div>
+        <div class="bp-grid inv-modal-grid" id="inv-modal-grid"></div>
+        <div class="bp-footer">
+          <span class="bp-hint">💡 消耗品や「💾設計図チップ」をクリックすると即座に使用できます！不要な鉱石はロッカーへ保管しよう</span>
+          <button class="primary-btn bp-close-btn" id="btn-close-inventory">閉じる (I / Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ストレージロッカーモーダル ([E] at ロッカー) -->
+    <div id="locker-modal" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">🗄️ ストレージロッカー（資源保管）</h2>
+          <button class="mini-btn o2-craft-btn" id="btn-deposit-ores" type="button">⬇️ 鉱石をすべて預ける</button>
+        </div>
+        <div class="locker-cols">
+          <div class="locker-col">
+            <div class="locker-col-title">🎒 バックパック (<span id="locker-bag-cap">0/16</span>) — クリックで預ける</div>
+            <div class="locker-list" id="locker-bag-list"></div>
+          </div>
+          <div class="locker-col">
+            <div class="locker-col-title">🗄️ ロッカー内 — クリックで取り出す</div>
+            <div class="locker-list" id="locker-store-list"></div>
+          </div>
+        </div>
+        <div class="bp-footer">
+          <span class="bp-hint">💡 基地内の全ロッカーは共有クラウドストレージとして便利に使えます</span>
+          <button class="primary-btn bp-close-btn" id="btn-close-locker">閉じる (Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- テラフォーミング進捗モニター画面 ([E] at 進捗モニター) -->
+    <div id="screen-ti-modal" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">🖥️ 惑星プライム テラフォーミング詳細</h2>
+          <span class="bag-cap" id="screen-ti-mult">ロケット倍率: ×1.0</span>
+        </div>
+        <div class="screen-ti-body" id="screen-ti-body"></div>
+        <div class="bp-footer">
+          <span class="bp-hint">💡 ロケット発射台から軌道ロケットを打ち上げると全指標の成長速度が +50% ずつ永久加算！</span>
+          <button class="primary-btn bp-close-btn" id="btn-close-screen-ti">閉じる (Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ロケット発射コンソールモーダル ([E] at ロケット発射台) -->
+    <div id="rocket-modal" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">🚀 軌道ロケット発射コンソール</h2>
+          <span class="bag-cap" id="rocket-modal-mult">倍率: 🔥×1.0 💨×1.0 🫧×1.0</span>
+        </div>
+        <div class="bp-grid" id="rocket-grid"></div>
+        <div class="bp-footer">
+          <span class="bp-hint">💡 発射したロケットに応じて熱量・気圧・酸素倍率が永久上昇し、イリジウム/ウラン隕石シャワーを誘致できます！</span>
+          <button class="primary-btn bp-close-btn" id="btn-close-rocket">閉じる (Esc)</button>
+        </div>
       </div>
     </div>
 
@@ -179,15 +312,16 @@
           <div><strong>画面クリック</strong></div><div>一人称マウス視点ロック（Escで解除）</div>
           <div><strong>W / A / S / D（Shift加速）</strong></div><div>歩く・走る（陸） / 3D遊泳（水中）</div>
           <div><strong>Space（長押しでジェットパック）</strong></div><div>ジャンプ＆空中飛行（陸） / 浮上（水中）</div>
-          <div><strong>左クリック / F</strong></div><div>照準先の資源を採取 / 足場・設備を建設</div>
-          <div><strong>1〜9 / 0 / - / = / [ / ]</strong></div><div>全14設備を選択（足場・階段含む）</div>
-          <div><strong>R / T キー</strong></div><div>建築を90°回転 / グリッドスナップ切替</div>
+          <div><strong>左クリック / F（長押し対応）</strong></div><div>資源を連続採取 / 設備を建設 / 解体実行</div>
+          <div><strong>B / Tab キー</strong></div><div>設計図・建築メニューを開く</div>
+          <div><strong>X キー</strong></div><div>解体モード切替（設置した設備を100%返却で解体）</div>
+          <div><strong>R / T / ホイール</strong></div><div>建築を90°回転 / スナップ切替 / 設備切替</div>
+          <div><strong>L / V キー</strong></div><div>フラッシュライト ON/OFF / 緊急酸素カプセル(🫧1)</div>
           <div><strong>G / M キー</strong></div><div>氷塊を物理投擲 / 隕石落下イベント</div>
-          <div><strong>🌐 ボタン</strong></div><div>オンライン協力プレイ（ルーム作成・参加）</div>
-          <div><strong>🔄 ボタン</strong></div><div>ゲームを最新バージョンに更新</div>
+          <div><strong>1〜9 / 0 / - / = / [ / ]</strong></div><div>全14設備をダイレクト選択</div>
         </div>
         <div class="help-tip">
-          💡 最初は乾いた赤い惑星ですが、<strong>氷塊</strong>や<strong>チタン</strong>を集めてヒーター・酸素機・大気凝縮機を建てると、やがて雨が降って<strong>本物の湖</strong>が誕生し、陸と水中の両方を冒険できるようになります！
+          💡 <strong>宇宙ポッド・居住モジュール・ウーパー保護ドーム</strong>は自動扉から中へ入れます！居住モジュールを並べて建てると自動で連結し、中で酸素回復しながら設備も置けます。
         </div>
         <div class="help-actions">
           <button class="primary-btn" id="btn-close-help">閉じる</button>
@@ -199,18 +333,18 @@
     <!-- タイトル画面 -->
     <main id="title-screen" class="overlay">
       <div class="glass-card title-card">
-        <div class="title-badge">FIRST-PERSON 3D PLANET CRAFTER &amp; ONLINE CO-OP</div>
+        <div class="title-badge">SENTINELS CORP // PLANET PRIME TERRAFORMATION</div>
         <h1 class="game-title">
-          ウーパー・プラネットクラフター
-          <span class="game-subtitle">〜 地球脱出・新天地アクア・ノヴァ開拓計画 〜</span>
+          THE PLANET CRAFTER
+          <span class="game-subtitle">〜 惑星プライム・テラフォーミング計画 〜</span>
         </h1>
         <p class="title-desc">
-          環境悪化した地球から宇宙ポッドで辿り着いた、乾いた赤い惑星「アクア・ノヴァ」。<br />
-          一人称視点で陸と水を駆け巡り、ウーパーたちが幸せに暮らせる青い星へテラフォーミングしよう！
+          不毛の赤い惑星「プライム」へ単独降下し、生存・資源採掘・基地建設・設備稼働を駆使して<br />
+          青い空・雲・雨・湖・緑の森が息づく生命の星へとテラフォーミングせよ。
         </p>
 
         <div class="morph-section">
-          <div class="section-label">あなたのウーパー（オンライン時の姿）</div>
+          <div class="section-label">キャラクターの見た目（ウーパー）</div>
           <div class="morph-selector">
             <button class="morph-btn active" data-morph="leucistic">
               <span class="morph-swatch swatch-leucistic"></span><span>リューシ</span>
@@ -228,11 +362,12 @@
         </div>
 
         <div class="title-actions">
-          <button id="btn-start" class="primary-btn">🚀 新天地の開拓をはじめる</button>
+          <button id="btn-start" class="primary-btn">🚀 惑星プライムへ降下する</button>
           <div class="title-sub-row">
             <button id="btn-title-refresh" class="secondary-btn" type="button">🔄 最新版に更新</button>
-            <a href="rpg.html" class="secondary-link">⚔️ 前作RPG版</a>
+            <a href="rpg.html" class="secondary-link">⚔️ RPGモード</a>
           </div>
+          <div class="title-version" id="title-version">BUILD v4.0.1 — 原作完全再現版（全15ステージ・全31設備・両面ドア対応）</div>
         </div>
       </div>
     </main>
@@ -240,11 +375,11 @@
     <!-- テラフォーミング完了祝福モーダル -->
     <div id="victory-modal" class="overlay hidden">
       <div class="glass-card victory-card">
-        <div class="title-badge">PLANET TERRAFORMING COMPLETE!</div>
-        <h2 class="victory-title">🌏 新天地「アクア・ノヴァ」がウーパーの楽園に！</h2>
+        <div class="title-badge">TERRAFORMATION COMPLETE!</div>
+        <h2 class="victory-title">🌍 惑星プライムのテラフォーミング完了！</h2>
         <p class="victory-desc">
-          乾いた赤い星に青い空と豊かな湖、緑の陸地が誕生しました！<br />
-          地球から移住してきたたくさんのウーパールーパーたちが、水辺で元気に暮らしています。
+          不毛の赤い惑星は、青い空・豊かな湖・緑の森・呼吸可能な大気を持つ生命の星へ生まれ変わりました！<br />
+          これからも自由な基地建築と広大な惑星の探索を楽しもう。
         </p>
         <button class="primary-btn" id="btn-keep-building">このまま開拓を続ける</button>
       </div>

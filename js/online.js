@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Axolotl3D } from './axolotl3d.js';
 
 const PEER_PREFIX = 'axolotl-planet-v1-';
+const SESSION_KEY = 'axolotl_online_session_v1';
 
 export class OnlineManager {
   constructor(scene, callbacks) {
@@ -12,13 +13,16 @@ export class OnlineManager {
     this.roomCode = null;
     this.connections = new Map(); // peerId -> DataConnection
     this.remotePlayers = new Map(); // peerId -> { axo, targetPos, targetYaw, name, morph }
-    this.myName = 'ウーパー隊員';
+    this.myName = '開拓隊員';
     this.myMorph = 'leucistic';
     this.sendTimer = 0;
+    this._reconnectTimer = null;
+    this._hostRetryCount = 0;
+    this._intentionalLeave = false;
   }
 
   setProfile(name, morph) {
-    this.myName = (name || 'ウーパー隊員').trim().slice(0, 12);
+    this.myName = (name || '開拓隊員').trim().slice(0, 12);
     this.myMorph = morph || 'leucistic';
   }
 
@@ -26,7 +30,51 @@ export class OnlineManager {
     return 1 + this.connections.size;
   }
 
-  _cleanup() {
+  _saveSession() {
+    if (!this.roomCode) return;
+    try {
+      localStorage.setItem(
+        SESSION_KEY,
+        JSON.stringify({
+          role: this.isHost ? 'host' : 'guest',
+          roomCode: this.roomCode,
+          name: this.myName,
+          morph: this.myMorph,
+          ts: Date.now()
+        })
+      );
+    } catch {}
+  }
+
+  static getSavedSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      // 12時間以内のセッションなら自動復帰対象
+      if (!data || !data.roomCode || Date.now() - (data.ts || 0) > 12 * 60 * 60 * 1000) {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return data;
+    } catch {
+      return null;
+    }
+  }
+
+  clearSession() {
+    try { localStorage.removeItem(SESSION_KEY); } catch {}
+  }
+
+  _clearTimers() {
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
+  }
+
+  _cleanup(keepSession = false) {
+    this._clearTimers();
     for (const conn of this.connections.values()) {
       try { conn.close(); } catch {}
     }
@@ -39,28 +87,81 @@ export class OnlineManager {
       try { this.peer.destroy(); } catch {}
       this.peer = null;
     }
+    if (!keepSession) {
+      this.roomCode = null;
+      this.isHost = false;
+    }
   }
 
-  hostRoom() {
+  // 更新ボタン(🔄)やリロード直前に呼び出し：仲間に更新中を通知しつつルームIDを即時解放して維持！
+  prepareForReload() {
+    if (!this.roomCode) return;
+    this._intentionalLeave = true;
+    this._saveSession();
+    if (this.isHost) {
+      this._broadcast({ type: 'host_reloading', roomCode: this.roomCode });
+    }
+    if (this.peer) {
+      try { this.peer.destroy(); } catch {}
+      this.peer = null;
+    }
+  }
+
+  // ユーザーが明示的にルームを退出するときだけ解散・セッション削除
+  leaveRoom() {
+    this._intentionalLeave = true;
+    this._cleanup(false);
+    this.clearSession();
+    this.callbacks.onStatus('未接続（ソロプレイ中）', null);
+    this.callbacks.onChat('システム', 'ルームから退出しました');
+  }
+
+  // リロード後に同じルームへ自動復帰（ホストなら同コードで再ホスト、ゲストなら自動再参加）
+  resumeSavedSession() {
+    const saved = OnlineManager.getSavedSession();
+    if (!saved) return false;
+    this.setProfile(saved.name, saved.morph);
+    if (saved.role === 'host') {
+      this.hostRoom(saved.roomCode);
+    } else {
+      this.joinRoom(saved.roomCode);
+    }
+    return true;
+  }
+
+  hostRoom(existingCode = null) {
     if (typeof window.Peer === 'undefined') {
       this.callbacks.onStatus('オンラインライブラリを読み込めませんでした');
       return;
     }
-    this._cleanup();
-    const num = Math.floor(1000 + Math.random() * 9000);
-    this.roomCode = `AXO-${num}`;
+    this._intentionalLeave = false;
+    this._cleanup(true);
+    const code = existingCode || `AXO-${Math.floor(1000 + Math.random() * 9000)}`;
+    this.roomCode = code;
     this.isHost = true;
-    this.callbacks.onStatus(`ルーム ${this.roomCode} を作成中...`);
+    this._saveSession();
+    this.callbacks.onStatus(existingCode ? `ルーム ${code} を再接続中...` : `ルーム ${code} を作成中...`, code);
 
-    this.peer = new window.Peer(PEER_PREFIX + this.roomCode);
+    this.peer = new window.Peer(PEER_PREFIX + code);
     this.peer.on('open', () => {
-      this.callbacks.onStatus(`ホスト中！コード「${this.roomCode}」を友達に共有しよう`, this.roomCode);
+      this._hostRetryCount = 0;
+      this.callbacks.onStatus(`ホスト中！コード「${code}」を友達に共有しよう（更新しても維持）`, code);
     });
     this.peer.on('connection', (conn) => {
       this._setupConnection(conn);
     });
     this.peer.on('error', (err) => {
-      this.callbacks.onStatus(`接続エラー: ${err.type || err.message}`);
+      // リロード直後は旧PeerID解放待ちで unavailable-id になることがあるため自動リトライ！
+      if (err && err.type === 'unavailable-id' && this._hostRetryCount < 12) {
+        this._hostRetryCount++;
+        this.callbacks.onStatus(`ルーム ${code} の復帰待機中... (${this._hostRetryCount})`, code);
+        this._clearTimers();
+        this._reconnectTimer = setTimeout(() => {
+          if (!this._intentionalLeave) this.hostRoom(code);
+        }, 1200);
+        return;
+      }
+      this.callbacks.onStatus(`接続エラー: ${err.type || err.message}`, code);
     });
   }
 
@@ -74,10 +175,12 @@ export class OnlineManager {
       this.callbacks.onStatus('ルームコードを入力してください');
       return;
     }
-    this._cleanup();
+    this._intentionalLeave = false;
+    this._cleanup(true);
     this.roomCode = code;
     this.isHost = false;
-    this.callbacks.onStatus(`ルーム ${code} に接続中...`);
+    this._saveSession();
+    this.callbacks.onStatus(`ルーム ${code} に接続中...`, code);
 
     this.peer = new window.Peer();
     this.peer.on('open', () => {
@@ -85,17 +188,33 @@ export class OnlineManager {
       this._setupConnection(conn);
     });
     this.peer.on('error', (err) => {
-      this.callbacks.onStatus(`参加失敗: ${err.type || err.message}`);
+      if (!this._intentionalLeave && this.roomCode) {
+        this.callbacks.onStatus(`ホスト(${code})の復帰を待機中... 自動再接続します`, code);
+        this._scheduleGuestReconnect();
+      } else {
+        this.callbacks.onStatus(`参加失敗: ${err.type || err.message}`);
+      }
     });
+  }
+
+  _scheduleGuestReconnect() {
+    if (this._intentionalLeave || this.isHost || !this.roomCode) return;
+    this._clearTimers();
+    this._reconnectTimer = setTimeout(() => {
+      if (!this._intentionalLeave && !this.isHost && this.roomCode && this.connections.size === 0) {
+        this.joinRoom(this.roomCode);
+      }
+    }, 1800);
   }
 
   _setupConnection(conn) {
     conn.on('open', () => {
+      this._clearTimers();
       this.connections.set(conn.peer, conn);
       this.callbacks.onStatus(
         this.isHost
           ? `ホスト中 (${this.roomCode}) — ${this.getPlayerCount()}人で協力プレイ中！`
-          : `ルーム ${this.roomCode} に接続しました！`,
+          : `ルーム ${this.roomCode} に接続中！（更新しても維持）`,
         this.roomCode
       );
       this.callbacks.onChat('システム', '仲間が惑星に到着しました！ 🌐');
@@ -118,15 +237,22 @@ export class OnlineManager {
         this.scene.remove(rp.axo.group);
         this.remotePlayers.delete(conn.peer);
       }
-      this.callbacks.onChat('システム', '仲間がルームから退出しました');
-      this.callbacks.onStatus(
-        this.connections.size > 0
-          ? `接続中 (${this.roomCode}) — ${this.getPlayerCount()}人`
-          : this.isHost
-          ? `ホスト中 (${this.roomCode}) — 参加待ち`
-          : '切断されました',
-        this.roomCode
-      );
+      if (this._intentionalLeave) return;
+
+      if (!this.isHost && this.roomCode) {
+        // ホスト更新中などで一時切断されても部屋を解散せず自動再接続！
+        this.callbacks.onChat('システム', '🔄 ホストの更新・再接続を待機しています...');
+        this.callbacks.onStatus(`ルーム ${this.roomCode} へ自動再接続中...`, this.roomCode);
+        this._scheduleGuestReconnect();
+      } else {
+        this.callbacks.onChat('システム', '仲間が一時退出しました（更新中なら自動で戻ります）');
+        this.callbacks.onStatus(
+          this.connections.size > 0
+            ? `ホスト中 (${this.roomCode}) — ${this.getPlayerCount()}人`
+            : `ホスト中 (${this.roomCode}) — 参加待ち`,
+          this.roomCode
+        );
+      }
     });
   }
 
@@ -177,6 +303,9 @@ export class OnlineManager {
       }
     } else if (msg.type === 'full_state') {
       this.callbacks.onSyncState(msg.state);
+    } else if (msg.type === 'host_reloading') {
+      this.callbacks.onChat('システム', '🔄 ホストがゲームを更新中... 完了後自動で再接続します！');
+      this.callbacks.onStatus(`ホスト更新中 (${this.roomCode}) — 自動再接続待機中...`, this.roomCode);
     }
   }
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=430';
-import { PhysicsWorld } from './physics.js?v=430';
+import { SoundManager } from './sound.js?v=440';
+import { PhysicsWorld } from './physics.js?v=440';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=430';
+} from './game-data.js?v=440';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=430';
-import { OnlineManager } from './online.js?v=430';
+} from './planet-world.js?v=440';
+import { OnlineManager } from './online.js?v=440';
 
 const SAVE_KEY = 'axolotl_planet_crafter_v3';
 
@@ -58,7 +58,7 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 全要素リアルタイム完全共有＆全14バイオーム対応`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — アイテム投棄＆マルチ共有・全14バイオーム対応`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');
@@ -384,6 +384,13 @@ const online = new OnlineManager(scene, {
       updateHud();
     } else if (eventType === 'meteor' && payload) {
       triggerMeteorEvent(payload.count || 2, payload.forcedType || null, true, payload.centerX, payload.centerZ);
+    } else if (eventType === 'drop_item' && payload && payload.type) {
+      world.spawnResource(
+        payload.type,
+        new THREE.Vector3(payload.x, payload.y, payload.z),
+        new THREE.Vector3(payload.vx || 0, payload.vy || 2, payload.vz || 0)
+      );
+      showToast(`🌐 ${sender}が ${RESOURCE_DEFS[payload.type]?.icon || ''}${RESOURCE_DEFS[payload.type]?.name || payload.type} を地面に置きました`, '#aef9ff');
     } else if (eventType === 'shared_patch' && payload && typeof payload === 'object') {
       Object.assign(state.shared, payload);
       refreshOpenModals();
@@ -914,6 +921,27 @@ function renderCrafterModal() {
   }
 }
 
+function dropItemFromBag(key) {
+  if ((state.inv[key] || 0) <= 0) return;
+  state.inv[key] -= 1;
+  const look = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)).normalize();
+  const spawnPos = new THREE.Vector3(player.pos.x + look.x * 1.8, player.pos.y + 1.2, player.pos.z + look.z * 1.8);
+  const vel = new THREE.Vector3(look.x * 4.5, 3.2, look.z * 4.5);
+  world.spawnResource(key, spawnPos, vel);
+  online.broadcastEvent('drop_item', {
+    type: key,
+    x: spawnPos.x, y: spawnPos.y, z: spawnPos.z,
+    vx: vel.x, vy: vel.y, vz: vel.z
+  });
+  sound.playPickup();
+  const def = RESOURCE_DEFS[key];
+  showToast(`🗑️ ${def.icon} ${def.name} を地面に捨てた（拾い直し＆仲間への受け渡し可）`, '#fecdd3');
+  renderInventoryModal();
+  renderBuildBar();
+  updateHud();
+  saveGame();
+}
+
 // === バックパック＆装備モーダル (I) ===
 function renderInventoryModal() {
   invModalCap.textContent = `所持数: ${getBagUsed()} / ${getBagMax()}`;
@@ -932,22 +960,36 @@ function renderInventoryModal() {
     if (cnt <= 0) continue;
     any = true;
     const def = RESOURCE_DEFS[k];
-    const btn = document.createElement('button');
-    btn.className = 'bp-item';
-    btn.innerHTML = `
+    const isConsumable = CONSUMABLE_KEYS.includes(k);
+    const card = document.createElement('div');
+    card.className = 'bp-item';
+    card.innerHTML = `
       <div class="bp-item-top">
         <span class="bp-item-title">${def.icon} ${def.name}</span>
         <span class="bp-item-key">×${cnt}</span>
       </div>
       <div class="bp-item-desc">${def.desc || '建築・クラフト用資源'}</div>
+      <div class="inv-card-actions">
+        ${isConsumable ? '<button type="button" class="inv-act-btn use-btn">✨ 使う</button>' : ''}
+        <button type="button" class="inv-act-btn drop-btn">🗑️ 地面に捨てる</button>
+      </div>
     `;
-    btn.addEventListener('click', () => {
-      if (k === 'o2Capsule') useOxygenCapsule();
-      else if (k === 'waterBottle') useWaterBottle();
-      else if (k === 'spaceFood') useSpaceFood();
-      else if (k === 'microchip') useMicrochip();
+    const useBtn = card.querySelector('.use-btn');
+    if (useBtn) {
+      useBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (k === 'o2Capsule') useOxygenCapsule();
+        else if (k === 'waterBottle') useWaterBottle();
+        else if (k === 'spaceFood') useSpaceFood();
+        else if (k === 'microchip') useMicrochip();
+      });
+    }
+    const dropBtn = card.querySelector('.drop-btn');
+    dropBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      dropItemFromBag(k);
     });
-    invModalGrid.appendChild(btn);
+    invModalGrid.appendChild(card);
   }
   if (!any) {
     invModalGrid.innerHTML = '<div style="color:#a8d4de;font-size:13px;">バックパックは空です。外に出て鉱石やクレートを集めよう！</div>';

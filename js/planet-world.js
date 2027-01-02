@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=430';
-import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=430';
+import { Axolotl3D } from './axolotl3d.js?v=440';
+import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=440';
 
 export { RESOURCE_DEFS, BUILDINGS };
 
@@ -387,6 +387,17 @@ export function createRealisticResourceMesh(type) {
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), sproutMat);
     core.position.y = 0.45;
     g.add(core);
+  } else if (type === 'waterBottle' || type === 'o2Capsule' || type === 'spaceFood' || type === 'microchip') {
+    const col = RESOURCE_DEFS[type]?.color || 0x5ce1e6;
+    const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.45 });
+    const shape = type === 'microchip'
+      ? new THREE.BoxGeometry(0.45, 0.14, 0.45)
+      : type === 'spaceFood'
+      ? new THREE.BoxGeometry(0.48, 0.28, 0.36)
+      : new THREE.CapsuleGeometry(0.18, 0.34, 6, 10);
+    const m = new THREE.Mesh(shape, mat);
+    m.position.y = 0.32;
+    g.add(m);
   } else {
     // イリジウム熱核（赤く脈打つ結晶群）
     const mat = new THREE.MeshStandardMaterial({

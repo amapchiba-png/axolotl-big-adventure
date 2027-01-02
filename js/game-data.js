@@ -1,6 +1,6 @@
 // 原作『The Planet Crafter』完全再現データ定義（資源・超合金・T1〜T3設備・4種ロケット・指標別解放・全15ステージ）
 
-export const GAME_VERSION = 'v4.0.1';
+export const GAME_VERSION = 'v4.0.2';
 
 export const RESOURCE_DEFS = {
   iron: { name: '鉄', icon: '⚙️', color: 0x9aa5b1, kind: 'ore' },
@@ -176,7 +176,7 @@ export const CRAFT_RECIPES = [
 ];
 
 export const GEAR_STATS = {
-  backpack: [16, 26, 40, 60],
+  backpack: [20, 30, 44, 64],
   o2tank: [100, 160, 240, 370],
   boots: [1.0, 1.25, 1.5],
   jetpack: [0.65, 1.0, 1.55] // 0でも軽いホバー跳躍可能、T1で快適飛行、T2で超高速！

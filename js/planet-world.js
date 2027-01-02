@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js';
-import { RESOURCE_DEFS, BUILDINGS } from './game-data.js';
+import { Axolotl3D } from './axolotl3d.js?v=402';
+import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=402';
 
 export { RESOURCE_DEFS, BUILDINGS };
 

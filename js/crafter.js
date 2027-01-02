@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js';
-import { PhysicsWorld } from './physics.js';
+import { SoundManager } from './sound.js?v=402';
+import { PhysicsWorld } from './physics.js?v=402';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js';
+} from './game-data.js?v=402';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js';
-import { OnlineManager } from './online.js';
+} from './planet-world.js?v=402';
+import { OnlineManager } from './online.js?v=402';
 
 const SAVE_KEY = 'axolotl_planet_crafter_v3';
 
@@ -58,7 +58,7 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 全15ステージ・全24設備・建物侵入対応`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 原作完全再現版（全15ステージ・全31設備・両面ドア対応）`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');
@@ -1438,7 +1438,10 @@ function drawGpsRadar() {
 // === Pointer Lock ===
 function requestLock() {
   if (gameState !== 'playing') return;
-  try { renderer.domElement.requestPointerLock(); } catch {}
+  try {
+    const p = renderer.domElement.requestPointerLock();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
 }
 document.addEventListener('pointerlockchange', () => {
   isPointerLocked = document.pointerLockElement === renderer.domElement;
@@ -1588,10 +1591,14 @@ function startGameSession(skipLock = false) {
 }
 
 btnStart.addEventListener('click', () => {
-  sound.init();
-  sound.playCrystal();
+  try {
+    sound.init();
+    sound.playCrystal();
+  } catch {}
   startGameSession(false);
-  online.resumeSavedSession();
+  try {
+    online.resumeSavedSession();
+  } catch {}
 });
 
 // 更新(🔄)やリロード後にアクティブなオンライン部屋があれば自動でゲーム復帰＆同ルーム再接続！

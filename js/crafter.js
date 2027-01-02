@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=461';
-import { PhysicsWorld } from './physics.js?v=461';
+import { SoundManager } from './sound.js?v=462';
+import { PhysicsWorld } from './physics.js?v=462';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=461';
+} from './game-data.js?v=462';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=461';
-import { OnlineManager } from './online.js?v=461';
+} from './planet-world.js?v=462';
+import { OnlineManager } from './online.js?v=462';
 
 const LEGACY_SAVE_KEY = 'axolotl_planet_crafter_v3';
 const SAVE_INDEX_KEY = 'axolotl_planet_worlds_v1';

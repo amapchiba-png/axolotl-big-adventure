@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=461';
-import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=461';
+import { Axolotl3D } from './axolotl3d.js?v=462';
+import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=462';
 
 export { RESOURCE_DEFS, BUILDINGS };
 
 export const PLANET_RADIUS = 420;
 export const GRID_SIZE = 4.0;
+export const MIN_WATER_LEVEL = -6.5;
+export const MAX_WATER_LEVEL = -0.8; // 水位の上限を Y = -0.8m に完全固定（湖は深さ6mで満水、陸地や拠点は水没しない！）
 
 export function getBiomeName(x, z) {
   const dist = Math.hypot(x, z);
@@ -2323,11 +2325,11 @@ export class PlanetWorld3D {
     const tVal = Math.max(0, ti || 0);
 
     // === 15段階ステージに100%同期した惑星の3D視覚進化 ===
-    // STAGE 4 Liquid Water (1250) → STAGE 5 Lakes (2100) で湖が満水！
+    // STAGE 4 Liquid Water (1250) → STAGE 5 Lakes (2100) で満水、上限 MAX_WATER_LEVEL (-0.8m) に完全固定！
     const lakeT = Math.max(0, Math.min(1, (tVal - 1150) / 1150));
-    this.waterLevel = -6.5 + lakeT * 7.85;
+    this.waterLevel = Math.min(MAX_WATER_LEVEL, MIN_WATER_LEVEL + lakeT * (MAX_WATER_LEVEL - MIN_WATER_LEVEL));
     this.waterMesh.position.y = this.waterLevel;
-    this.waterMesh.visible = this.waterLevel > -6.1;
+    this.waterMesh.visible = this.waterLevel > MIN_WATER_LEVEL + 0.4;
     this.waterNormalTex.offset.x += dt * 0.04;
     this.waterNormalTex.offset.y += dt * 0.025;
 
@@ -2420,7 +2422,7 @@ export class PlanetWorld3D {
     }
 
     // STAGE 11 Fish (24000〜)：湖の中を魚群が泳ぐ！
-    const showFish = tVal >= 24000 && this.waterLevel > 0.2;
+    const showFish = tVal >= 24000 && this.waterLevel > -2.5;
     for (const f of this.fishList) {
       f.group.visible = showFish;
       if (!showFish) continue;
@@ -2436,7 +2438,7 @@ export class PlanetWorld3D {
     }
 
     // STAGE 12 Amphibians (35000〜)：蓮の葉＆蓮の花が湖面に浮かぶ！
-    const showLotus = tVal >= 35000 && this.waterLevel > 0.5;
+    const showLotus = tVal >= 35000 && this.waterLevel > -2.5;
     for (const l of this.lotusPads) {
       l.group.visible = showLotus;
       if (showLotus) {

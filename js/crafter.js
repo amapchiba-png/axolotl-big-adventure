@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=440';
-import { PhysicsWorld } from './physics.js?v=440';
+import { SoundManager } from './sound.js?v=450';
+import { PhysicsWorld } from './physics.js?v=450';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=440';
+} from './game-data.js?v=450';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=440';
-import { OnlineManager } from './online.js?v=440';
+} from './planet-world.js?v=450';
+import { OnlineManager } from './online.js?v=450';
 
 const SAVE_KEY = 'axolotl_planet_crafter_v3';
 
@@ -58,7 +58,7 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — アイテム投棄＆マルチ共有・全14バイオーム対応`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — マイクラ準拠操作＆全要素共有・全14バイオーム`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');
@@ -309,10 +309,16 @@ const player = {
   inWater: false,
   indoors: false,
   indoorName: '',
-  isJetpacking: false
+  isJetpacking: false,
+  isFlying: false,
+  isSprinting: false,
+  isCrouching: false
 };
 
 const keys = {};
+let lastWTapTime = 0;
+let lastSpaceTapTime = 0;
+let lastCollectedType = null;
 let isPointerLocked = false;
 let isRightDrag = false;
 let isHoldingLeftMouse = false;
@@ -1285,6 +1291,7 @@ function tryCollectAimed() {
   }
   rn.respawnTimer = 26 + Math.random() * 14;
   state.inv[rn.type] = (state.inv[rn.type] || 0) + 1;
+  lastCollectedType = rn.type;
   fireLaser(rn.pos, RESOURCE_DEFS[rn.type].color);
   toolRecoil = 0.2;
   sound.playPickup();
@@ -1764,11 +1771,17 @@ if (savedOnlineSession) {
   showToast(`🌐 ルーム ${savedOnlineSession.roomCode} を維持して自動復帰しました！`, '#7ef2c9');
 }
 
-// === キーボード＆マウス入力 ===
+// === キーボード＆マウス入力（マイクラ準拠操作！） ===
 window.addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   if (gameState === 'title') return;
 
+  // E / I：インベントリ（マイクラ標準の E キー！）
+  if (e.code === 'KeyE' || e.code === 'KeyI') {
+    if (!inventoryModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
+    else if (gameState === 'playing') openModal(inventoryModal, renderInventoryModal);
+    return;
+  }
   if (e.code === 'Tab') {
     e.preventDefault();
     if (!blueprintModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
@@ -1778,11 +1791,6 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyB') {
     if (!blueprintModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
     else openModal(blueprintModal, renderBlueprintModal);
-    return;
-  }
-  if (e.code === 'KeyI') {
-    if (!inventoryModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
-    else openModal(inventoryModal, renderInventoryModal);
     return;
   }
   if (e.code === 'KeyC') {
@@ -1795,8 +1803,42 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  const wasDown = !!keys[e.code];
   keys[e.code] = true;
   if (gameState !== 'playing') return;
+
+  // W ダブルタップでダッシュ開始（マイクラ標準！）
+  if (e.code === 'KeyW' && !wasDown) {
+    const now = performance.now();
+    if (now - lastWTapTime < 280) player.isSprinting = true;
+    lastWTapTime = now;
+  }
+
+  // Space ダブルタップでクリエイティブ式ジェットパック飛行 ON/OFF（マイクラ標準！）
+  if (e.code === 'Space' && !wasDown && !player.inWater) {
+    const now = performance.now();
+    if (now - lastSpaceTapTime < 300) {
+      player.isFlying = !player.isFlying;
+      player.isJetpacking = player.isFlying;
+      if (player.isFlying) {
+        player.vel.y = Math.max(player.vel.y, 4.5);
+        showToast('🚀 ジェットパック飛行 ON（Space上昇 / Shift下降 / Space2回で解除）', '#ffd166');
+      } else {
+        showToast('🛬 ジェットパック飛行 OFF', '#aef9ff');
+      }
+    }
+    lastSpaceTapTime = now;
+  }
+
+  // Q キー：アイテムを1個地面に捨てる（マイクラ標準！）
+  if (e.code === 'KeyQ' && !wasDown) {
+    const dropKey =
+      (lastCollectedType && (state.inv[lastCollectedType] || 0) > 0 && lastCollectedType) ||
+      [...ORE_KEYS, ...CONSUMABLE_KEYS].find((k) => (state.inv[k] || 0) > 0);
+    if (dropKey) dropItemFromBag(dropKey);
+    else showToast('🎒 捨てるアイテムがありません', '#a8d4de');
+    return;
+  }
 
   if (e.code === 'Escape') {
     selectBuild(null);
@@ -1818,10 +1860,6 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyG') throwPhysicsItem();
   if (e.code === 'KeyM') triggerMeteorEvent(2);
-  if (e.code === 'KeyE') {
-    if (aimedInteract) tryInteractAimed();
-    else if (aimedResource) tryCollectAimed();
-  }
   if (e.code === 'KeyF' || e.code === 'Enter') {
     if (deconstructMode) tryDeconstructAimed();
     else if (selectedBuildId) tryPlaceSelectedBuilding();
@@ -1842,7 +1880,10 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+window.addEventListener('keyup', (e) => {
+  keys[e.code] = false;
+  if (e.code === 'KeyW') player.isSprinting = false;
+});
 
 window.addEventListener('wheel', (e) => {
   if (gameState !== 'playing') return;
@@ -1857,9 +1898,27 @@ window.addEventListener('wheel', (e) => {
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (gameState !== 'playing') return;
   sound.init();
+  // 中クリック：建築／解体モード解除（素手に戻す）
+  if (e.button === 1) {
+    e.preventDefault();
+    if (deconstructMode) setDeconstructMode(false);
+    if (selectedBuildId) selectBuild(null);
+    return;
+  }
+  // 右クリック（マイクラ標準：ブロック設置・チェスト/ロッカー/クラフト台を開く！）
   if (e.button === 2) {
-    if (deconstructMode) return setDeconstructMode(false);
-    if (selectedBuildId) return selectBuild(null);
+    if (selectedBuildId) {
+      tryPlaceSelectedBuilding();
+      return;
+    }
+    if (aimedInteract) {
+      tryInteractAimed();
+      return;
+    }
+    if (deconstructMode) {
+      setDeconstructMode(false);
+      return;
+    }
     if (!isPointerLocked) {
       isRightDrag = true;
       lastMouseX = e.clientX;
@@ -1867,15 +1926,17 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
     }
     return;
   }
+  // 左クリック（マイクラ標準：採掘・解体！素手で設備を狙っているときは開くことも可）
   if (e.button === 0) {
     isHoldingLeftMouse = true;
     if (!isPointerLocked) requestLock();
     if (deconstructMode) tryDeconstructAimed();
     else if (selectedBuildId) tryPlaceSelectedBuilding();
-    else if (aimedInteract) tryInteractAimed();
-    else {
+    else if (aimedResource) {
       tryCollectAimed();
       gatherCooldown = 0.2;
+    } else if (aimedInteract) {
+      tryInteractAimed();
     }
   }
 });
@@ -1970,10 +2031,7 @@ function animate() {
       triggerMeteorEvent(2);
     }
 
-    // 2. キーボード回転フォールバック (Q)
-    if (keys['KeyQ']) player.yaw += dt * 2.0;
-
-    // 3. 陸地（重力＋ブーツ＋ジェットパック）↔ 水中（3D遊泳）
+    // 2. マイクラ式移動（Ctrl/W2回ダッシュ・Shiftしゃがみ/下降・Space2回でクリエイティブ式飛行！）
     player.inWater = player.pos.y + 0.9 < world.waterLevel;
     underwaterTint.classList.toggle('hidden', !isEyeUnderwater);
 
@@ -1987,29 +2045,40 @@ function animate() {
 
     const bootMult = GEAR_STATS.boots[state.gear.boots] || 1.0;
     const jetMult = GEAR_STATS.jetpack[state.gear.jetpack] || 0.65;
+    const shiftHeld = keys['ShiftLeft'] || keys['ShiftRight'];
+    const ctrlHeld = keys['ControlLeft'] || keys['ControlRight'];
+    const sprint = (ctrlHeld || player.isSprinting) && fwd > 0 && !shiftHeld;
 
     if (player.inWater) {
+      player.isFlying = false;
       player.isJetpacking = false;
-      const up = (keys['Space'] ? 1 : 0) - (keys['ShiftLeft'] || keys['ShiftRight'] ? 1 : 0);
-      const targetVel = new THREE.Vector3(moveDir.x * 13.5 * bootMult, up * 9.0, moveDir.z * 13.5 * bootMult);
+      player.isCrouching = false;
+      const up = (keys['Space'] ? 1 : 0) - (shiftHeld ? 1 : 0);
+      const targetVel = new THREE.Vector3(moveDir.x * (sprint ? 16.5 : 13.0) * bootMult, up * 9.0, moveDir.z * (sprint ? 16.5 : 13.0) * bootMult);
       player.vel.lerp(targetVel, Math.min(1, dt * 6.5));
       player.onGround = false;
+    } else if (player.isFlying) {
+      // マイクラ・クリエイティブ式飛行（Space上昇 / Shift下降 / 接地で着陸）
+      player.isJetpacking = true;
+      player.isCrouching = false;
+      const flySpd = (sprint ? 24.0 : 15.0) * bootMult * Math.max(0.95, jetMult);
+      const up = (keys['Space'] ? 1 : 0) - (shiftHeld ? 1 : 0);
+      player.vel.x += (moveDir.x * flySpd - player.vel.x) * Math.min(1, dt * 9);
+      player.vel.z += (moveDir.z * flySpd - player.vel.z) * Math.min(1, dt * 9);
+      player.vel.y += (up * 11.5 * Math.max(0.9, jetMult) - player.vel.y) * Math.min(1, dt * 9);
     } else {
-      const sprint = keys['ShiftLeft'] || keys['ShiftRight'];
-      const walkSpeed = (sprint ? 20.0 : 11.5) * bootMult * (player.isJetpacking ? Math.max(1.0, jetMult) : 1.0);
+      player.isJetpacking = false;
+      player.isCrouching = shiftHeld && player.onGround;
+      const baseSpeed = player.isCrouching ? 5.2 : sprint ? 19.5 : 11.5;
+      const walkSpeed = baseSpeed * bootMult;
       player.vel.x += (moveDir.x * walkSpeed - player.vel.x) * Math.min(1, dt * 11);
       player.vel.z += (moveDir.z * walkSpeed - player.vel.z) * Math.min(1, dt * 11);
 
       if (keys['Space'] && player.onGround) {
         player.vel.y = 10.2;
         player.onGround = false;
-        player.isJetpacking = false;
-      } else if (keys['Space'] && !player.onGround) {
-        player.vel.y = Math.min(10.5 * jetMult + 2.0, player.vel.y + (28.0 + 10.0 * jetMult) * dt);
-        player.isJetpacking = true;
       } else {
         player.vel.y -= 24.0 * dt;
-        player.isJetpacking = false;
       }
     }
 
@@ -2029,8 +2098,10 @@ function animate() {
       player.pos.y = groundY;
       if (player.vel.y < 0) player.vel.y = 0;
       player.onGround = true;
+      if (player.isFlying && shiftHeld) player.isFlying = false;
     } else {
       player.onGround = stoodOnBuilding;
+      if (stoodOnBuilding && player.isFlying && shiftHeld) player.isFlying = false;
     }
 
     // 自動スライドドア開閉＆屋内判定
@@ -2039,7 +2110,8 @@ function animate() {
     player.indoors = indoorState.indoors;
     player.indoorName = indoorState.name;
 
-    camera.position.set(player.pos.x, player.pos.y + 1.45, player.pos.z);
+    const camEyeH = player.isCrouching ? 1.15 : 1.45;
+    camera.position.set(player.pos.x, player.pos.y + camEyeH, player.pos.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
     // 手元マルチツール演出
@@ -2178,20 +2250,20 @@ function animate() {
         const obj = iHits[0].object;
         if (obj.userData.crateRec && !obj.userData.crateRec.opened) {
           const isGold = obj.userData.crateRec.golden;
-          aimedInteract = { kind: 'crate', target: obj.userData.crateRec, label: isGold ? '[E / クリック] ✨ 黄金のクレートを開ける！' : '[E / クリック] 📦 青い補給クレートを開ける' };
+          aimedInteract = { kind: 'crate', target: obj.userData.crateRec, label: isGold ? '[右クリック] ✨ 黄金のクレートを開ける！' : '[右クリック] 📦 青い補給クレートを開ける' };
         } else if (obj.userData.podCrafter) {
-          aimedInteract = { kind: 'pod_crafter', target: obj, label: '[E / クリック] ⚒️ クラフトステーション T1 を使う' };
+          aimedInteract = { kind: 'pod_crafter', target: obj, label: '[右クリック] ⚒️ クラフトステーション T1 を使う' };
         } else if (obj.userData.buildingRec && obj.userData.buildingRec.def.interactive) {
           const rec = obj.userData.buildingRec;
           const kind = rec.def.interactive;
           const labels = {
-            crafter: '[E / クリック] ⚒️ クラフトステーションを使う',
-            locker: '[E / クリック] 🗄️ ストレージロッカーを開く',
-            screen_ti: '[E / クリック] 🖥️ テラフォーミング詳細画面を見る',
-            food_grower: rec.readyProduct ? '[E / クリック] 🌱 宇宙食を収穫する！' : `[E] 🌱 栽培中 (あと${Math.ceil(rec.readyTimer)}秒)`,
-            condenser: rec.readyProduct ? '[E / クリック] 💧 水ボトルを回収する！' : `[E] 💧 水分回収中 (あと${Math.ceil(rec.readyTimer)}秒)`,
-            ore_extractor: rec.readyProduct ? '[E / クリック] 🏭 自動抽出した鉱石を回収する！' : `[E] 🏭 鉱石抽出中 (あと${Math.ceil(rec.readyTimer)}秒)`,
-            rocket: '[E / クリック] 🚀 軌道ロケット発射コンソールを開く'
+            crafter: '[右クリック] ⚒️ クラフトステーションを使う',
+            locker: '[右クリック] 🗄️ ストレージロッカーを開く',
+            screen_ti: '[右クリック] 🖥️ テラフォーミング詳細画面を見る',
+            food_grower: rec.readyProduct ? '[右クリック] 🌱 宇宙食を収穫する！' : `🌱 栽培中 (あと${Math.ceil(rec.readyTimer)}秒)`,
+            condenser: rec.readyProduct ? '[右クリック] 💧 水ボトルを回収する！' : `💧 水分回収中 (あと${Math.ceil(rec.readyTimer)}秒)`,
+            ore_extractor: rec.readyProduct ? '[右クリック] 🏭 自動抽出した鉱石を回収する！' : `🏭 鉱石抽出中 (あと${Math.ceil(rec.readyTimer)}秒)`,
+            rocket: '[右クリック] 🚀 軌道ロケット発射コンソールを開く'
           };
           aimedInteract = { kind, target: rec, label: labels[kind] || '[E] 操作' };
         }

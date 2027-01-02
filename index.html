@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="crafter.css?v=440" />
+  <link rel="stylesheet" href="crafter.css?v=450" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script type="importmap">
     {
@@ -29,8 +29,8 @@
 
     <!-- 右上常設コントロール（持ち物・クラフト・設計図・解体・ライト・更新・オンライン・通信・ガイド・音） -->
     <div class="top-controls">
-      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.4.0</span>
-      <button id="btn-inventory" class="icon-btn hidden" title="バックパック＆装備 [I]">🎒</button>
+      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.5.0</span>
+      <button id="btn-inventory" class="icon-btn hidden" title="バックパック＆装備 [E / I]">🎒</button>
       <button id="btn-crafter" class="icon-btn hidden" title="クラフトステーション [C]">⚒️</button>
       <button id="btn-blueprint" class="icon-btn hidden" title="設計図・建築メニュー [B / Tab]">🛠️</button>
       <button id="btn-deconstruct" class="icon-btn hidden" title="解体モード切替 [X]">🔨</button>
@@ -132,13 +132,13 @@
 
       <!-- 一人称マウスロック案内 -->
       <div class="lock-hint" id="lock-hint">
-        🖱️ 画面クリックで視点ロック（E:操作 / I:持ち物 / C:クラフト / B:設計図 / X:解体 / L:ライト）
+        🖱️ 画面クリックで視点ロック（マイクラ操作: Eインベントリ / Q捨てる / Ctrlダッシュ / Shiftしゃがみ / Space2回飛行）
       </div>
 
       <!-- 中央下：ターゲット案内・建築モード表示・トースト -->
-      <div class="center-prompt hidden" id="center-prompt">[クリック / F] 採取する</div>
+      <div class="center-prompt hidden" id="center-prompt">[左クリック] 採取する</div>
       <div class="build-mode-banner hidden" id="build-mode-banner">
-        🛠️ 建築: <strong id="build-selected-name">金属足場</strong> — クリック/F配置 | R回転 | ホイール切替 | Tスナップ | 右クリック解除
+        🛠️ 建築: <strong id="build-selected-name">金属足場</strong> — 右クリック設置 | R回転 | ホイール切替 | Tスナップ | Esc/中クリック解除
       </div>
       <div class="deconstruct-banner hidden" id="deconstruct-banner">
         🔨 <strong>解体モード</strong> — 設備に照準を合わせて左クリック/Fで解体（資源100%返却） | X / 右クリックで解除
@@ -307,18 +307,19 @@
     <!-- 操作ガイドモーダル -->
     <div id="help-modal" class="overlay hidden">
       <div class="glass-card help-card">
-        <h2 class="modal-title">🎮 一人称プラネットクラフター 操作ガイド</h2>
+        <h2 class="modal-title">🎮 操作ガイド（マイクラ準拠）</h2>
         <div class="help-grid">
-          <div><strong>画面クリック</strong></div><div>一人称マウス視点ロック（Escで解除）</div>
-          <div><strong>W / A / S / D（Shift加速）</strong></div><div>歩く・走る（陸） / 3D遊泳（水中）</div>
-          <div><strong>Space（長押しでジェットパック）</strong></div><div>ジャンプ＆空中飛行（陸） / 浮上（水中）</div>
-          <div><strong>左クリック / F（長押し対応）</strong></div><div>資源を連続採取 / 設備を建設 / 解体実行</div>
-          <div><strong>B / Tab キー</strong></div><div>設計図・建築メニューを開く</div>
-          <div><strong>X キー</strong></div><div>解体モード切替（設置した設備を100%返却で解体）</div>
-          <div><strong>R / T / ホイール</strong></div><div>建築を90°回転 / スナップ切替 / 設備切替</div>
-          <div><strong>L / V キー</strong></div><div>フラッシュライト ON/OFF / 緊急酸素カプセル(🫧1)</div>
-          <div><strong>G / M キー</strong></div><div>氷塊を物理投擲 / 隕石落下イベント</div>
-          <div><strong>1〜9 / 0 / - / = / [ / ]</strong></div><div>全14設備をダイレクト選択</div>
+          <div><strong>W / A / S / D</strong></div><div>歩く・泳ぐ（W2回 or Ctrlでダッシュ）</div>
+          <div><strong>Shift キー</strong></div><div>しゃがむ（陸） / 下降（飛行・水中）</div>
+          <div><strong>Space（2回押しで飛行！）</strong></div><div>ジャンプ / 2回押しでクリエイティブ式飛行 ON/OFF</div>
+          <div><strong>左クリック（長押し対応）</strong></div><div>資源を連続採掘 / 解体実行（Xモード中）</div>
+          <div><strong>右クリック</strong></div><div>設備を設置 / ロッカー・クラフト台・クレートを開く</div>
+          <div><strong>E キー（または I）</strong></div><div>インベントリ（バックパック＆装備）を開く</div>
+          <div><strong>Q キー</strong></div><div>アイテムを1個地面に捨てる</div>
+          <div><strong>1〜9 / ホイール / Esc</strong></div><div>設備選択・切替 / 素手に戻す（中クリックも可）</div>
+          <div><strong>B / C / X キー</strong></div><div>設計図メニュー / クラフト台 / 解体モード(100%返却)</div>
+          <div><strong>R / T / L キー</strong></div><div>建築90°回転 / スナップ切替 / ライト ON/OFF</div>
+          <div><strong>V / H / J キー</strong></div><div>酸素カプセル / 水ボトル / 宇宙食を使用</div>
         </div>
         <div class="help-tip">
           💡 <strong>宇宙ポッド・居住モジュール・ウーパー保護ドーム</strong>は自動扉から中へ入れます！居住モジュールを並べて建てると自動で連結し、中で酸素回復しながら設備も置けます。
@@ -367,7 +368,7 @@
             <button id="btn-title-refresh" class="secondary-btn" type="button">🔄 最新版に更新</button>
             <a href="rpg.html" class="secondary-link">⚔️ RPGモード</a>
           </div>
-          <div class="title-version" id="title-version">BUILD v4.4.0 — アイテム投棄＆マルチ共有・全14バイオーム対応</div>
+          <div class="title-version" id="title-version">BUILD v4.5.0 — マイクラ準拠操作＆全要素共有・全14バイオーム</div>
         </div>
       </div>
     </main>
@@ -386,7 +387,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/crafter.js?v=440"></script>
+  <script type="module" src="js/crafter.js?v=450"></script>
   <script src="js/melosync-tracker.js" data-melosync-game-id="axolotl-big-adventure" data-melosync-game-name="Axolotl Big Adventure" defer></script>
 </body>
 </html>

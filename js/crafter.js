@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=420';
-import { PhysicsWorld } from './physics.js?v=420';
+import { SoundManager } from './sound.js?v=430';
+import { PhysicsWorld } from './physics.js?v=430';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=420';
+} from './game-data.js?v=430';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=420';
-import { OnlineManager } from './online.js?v=420';
+} from './planet-world.js?v=430';
+import { OnlineManager } from './online.js?v=430';
 
 const SAVE_KEY = 'axolotl_planet_crafter_v3';
 
@@ -58,7 +58,7 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 全14バイオーム＆多彩地形（火山・巨大クレーター・キノコ渓谷・浮遊岩）`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 全要素リアルタイム完全共有＆全14バイオーム対応`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');
@@ -296,6 +296,7 @@ const state = {
   stageIdx: 0,
   victoryShown: false,
   unlockedIds: ['foundation', 'stairs', 'habitat', 'crafter', 'locker', 'wind', 'drill', 'heater', 'vegetube'],
+  shared: {}, // 将来追加される新要素も自動共有するための汎用共有ステート
   comms: []
 };
 
@@ -333,15 +334,63 @@ let saveTimer = 0;
 const effects = [];
 const raycaster = new THREE.Raycaster();
 
-// === オンラインマルチプレイ ===
+// === オンラインマルチプレイ（全要素リアルタイム共有＆将来拡張自動同期！） ===
 const online = new OnlineManager(scene, {
   onBuild: (b) => {
-    world.addPlacedBuilding(b.id, b.x, b.y, b.z, b.yaw || 0);
+    const exists = world.placedBuildings.some(
+      (pb) => pb.typeId === b.id && pb.pos.distanceTo(new THREE.Vector3(b.x, b.y, b.z)) < 0.8
+    );
+    if (!exists) world.addPlacedBuilding(b.id, b.x, b.y, b.z, b.yaw || 0);
     sound.playChest();
     showToast('🌐 仲間が設備を建設しました！', '#7ef2c9');
     updateHud();
   },
-  onSyncState: (remoteState) => {
+  onWorldEvent: (eventType, payload, sender) => {
+    if (eventType === 'deconstruct' && payload) {
+      const target = world.placedBuildings.find(
+        (pb) => pb.typeId === payload.id && pb.pos.distanceTo(new THREE.Vector3(payload.x, payload.y, payload.z)) < 0.9
+      );
+      if (target) {
+        world.removePlacedBuilding(target);
+        showToast(`🌐 ${sender}が設備を解体しました`, '#ffd166');
+        updateHud();
+      }
+    } else if (eventType === 'crate_open' && payload && payload.crateId) {
+      const cr = world.supplyCrates.find((c) => c.id === payload.crateId);
+      if (cr) world.markCrateOpened(cr);
+      if (!state.openedCrates.includes(payload.crateId)) state.openedCrates.push(payload.crateId);
+      showToast(`🌐 ${sender}が補給クレートを開封しました！`, '#7ef2ff');
+    } else if (eventType === 'locker_sync' && payload && payload.locker) {
+      state.locker = { ...payload.locker };
+      refreshOpenModals();
+    } else if (eventType === 'rocket_launch' && payload) {
+      state.rocketCount = Math.max(state.rocketCount, payload.rocketCount || state.rocketCount + 1);
+      if (payload.rocketBonuses) {
+        for (const k of ['heat', 'pressure', 'oxygen', 'biomass']) {
+          state.rocketBonuses[k] = Math.max(state.rocketBonuses[k], payload.rocketBonuses[k] || 1);
+        }
+      }
+      if (payload.gpsUnlocked) {
+        state.gpsUnlocked = true;
+        gpsRadar.classList.remove('hidden');
+      }
+      const pad = world.placedBuildings.find(
+        (pb) => pb.typeId === 'rocket' && (!payload.padPos || pb.pos.distanceTo(new THREE.Vector3(payload.padPos.x, payload.padPos.y, payload.padPos.z)) < 2.5)
+      );
+      if (pad) world.launchRocketFromPad(pad);
+      sound.playNova();
+      showToast(`🌐 🚀 ${sender}が「${payload.rocketName || 'ロケット'}」を打ち上げました！`, '#ffd166');
+      refreshOpenModals();
+      updateHud();
+    } else if (eventType === 'meteor' && payload) {
+      triggerMeteorEvent(payload.count || 2, payload.forcedType || null, true, payload.centerX, payload.centerZ);
+    } else if (eventType === 'shared_patch' && payload && typeof payload === 'object') {
+      Object.assign(state.shared, payload);
+      refreshOpenModals();
+      updateHud();
+    }
+  },
+  onSyncState: (remoteState, silent = false) => {
     if (!remoteState) return;
     if (remoteState.metrics) {
       state.metrics.heat = Math.max(state.metrics.heat, remoteState.metrics.heat || 0);
@@ -352,6 +401,36 @@ const online = new OnlineManager(scene, {
     if (typeof remoteState.rocketCount === 'number') {
       state.rocketCount = Math.max(state.rocketCount, remoteState.rocketCount);
     }
+    if (remoteState.rocketBonuses) {
+      for (const k of ['heat', 'pressure', 'oxygen', 'biomass']) {
+        state.rocketBonuses[k] = Math.max(state.rocketBonuses[k], remoteState.rocketBonuses[k] || 1);
+      }
+    }
+    if (remoteState.gpsUnlocked) {
+      state.gpsUnlocked = true;
+      gpsRadar.classList.remove('hidden');
+    }
+    if (Array.isArray(remoteState.unlockedIds)) {
+      for (const uid of remoteState.unlockedIds) {
+        if (!state.unlockedIds.includes(uid)) state.unlockedIds.push(uid);
+      }
+    }
+    if (Array.isArray(remoteState.openedCrates)) {
+      for (const cid of remoteState.openedCrates) {
+        if (!state.openedCrates.includes(cid)) state.openedCrates.push(cid);
+        const cr = world.supplyCrates.find((c) => c.id === cid);
+        if (cr) world.markCrateOpened(cr);
+      }
+    }
+    if (remoteState.locker && typeof remoteState.locker === 'object') {
+      state.locker = { ...remoteState.locker };
+    }
+    if (remoteState.shared && typeof remoteState.shared === 'object') {
+      Object.assign(state.shared, remoteState.shared);
+    }
+    if (typeof remoteState.worldTime === 'number' && Math.abs(world.time - remoteState.worldTime) > 2.5) {
+      world.time = remoteState.worldTime;
+    }
     if (Array.isArray(remoteState.buildings)) {
       for (const b of remoteState.buildings) {
         const exists = world.placedBuildings.some(
@@ -361,8 +440,9 @@ const online = new OnlineManager(scene, {
       }
     }
     renderBuildBar();
+    refreshOpenModals();
     updateHud();
-    showToast('🌐 ホストの惑星データを同期しました！', '#7ef2ff');
+    if (!silent) showToast('🌐 ホストの惑星データ（設備・ロッカー・倍率・進行度）を完全同期しました！', '#7ef2ff');
   },
   onChat: (sender, text) => {
     chatFeed.classList.remove('hidden');
@@ -391,6 +471,14 @@ const online = new OnlineManager(scene, {
   getFullState: () => ({
     metrics: state.metrics,
     rocketCount: state.rocketCount,
+    rocketBonuses: state.rocketBonuses,
+    gpsUnlocked: state.gpsUnlocked,
+    unlockedIds: state.unlockedIds,
+    openedCrates: state.openedCrates,
+    locker: state.locker,
+    stageIdx: state.stageIdx,
+    shared: state.shared,
+    worldTime: world.time,
     buildings: world.placedBuildings.map((b) => ({
       id: b.typeId, x: b.pos.x, y: b.pos.y, z: b.pos.z, yaw: b.yaw || 0
     }))
@@ -595,6 +683,7 @@ function useMicrochip() {
   renderBuildBar();
   refreshOpenModals();
   updateHud();
+  online.broadcastFullState(true);
   saveGame();
 }
 
@@ -748,6 +837,13 @@ function renderRocketModal(padRec = activeRocketPad) {
       closeAllModals();
       requestLock();
       showToast(`🚀 ${r.name} を軌道へ打ち上げた！`, '#ffd166');
+      online.broadcastEvent('rocket_launch', {
+        rocketName: r.name,
+        rocketCount: state.rocketCount,
+        rocketBonuses: state.rocketBonuses,
+        gpsUnlocked: state.gpsUnlocked,
+        padPos: activeRocketPad ? { x: activeRocketPad.pos.x, y: activeRocketPad.pos.y, z: activeRocketPad.pos.z } : null
+      });
       if (r.meteorType) {
         setTimeout(() => triggerMeteorEvent(3, r.meteorType), 2200);
       }
@@ -876,6 +972,7 @@ function renderLockerModal() {
         state.inv[k] -= 1;
         state.locker[k] = (state.locker[k] || 0) + 1;
         sound.playPickup();
+        online.broadcastEvent('locker_sync', { locker: state.locker });
         renderLockerModal();
         renderBuildBar();
         updateHud();
@@ -896,6 +993,7 @@ function renderLockerModal() {
         state.locker[k] -= 1;
         state.inv[k] = (state.inv[k] || 0) + 1;
         sound.playPickup();
+        online.broadcastEvent('locker_sync', { locker: state.locker });
         renderLockerModal();
         renderBuildBar();
         updateHud();
@@ -1017,6 +1115,8 @@ function tryInteractAimed() {
     sound.playChest();
     spawnSpark(target.pos, 0x38bdf8, 16);
     showToast(`📦 補給クレート開封！ ${parts.join(' ')}${overflow > 0 ? ' (超過分はロッカーへ転送)' : ''}`, '#ffd166');
+    online.broadcastEvent('crate_open', { crateId: target.id });
+    if (overflow > 0) online.broadcastEvent('locker_sync', { locker: state.locker });
     renderBuildBar();
     updateHud();
     saveGame();
@@ -1092,6 +1192,7 @@ function tryDeconstructAimed() {
   const rec = aimedBuilding;
   const pos = rec.pos.clone().add(new THREE.Vector3(0, 1.3, 0));
   world.removePlacedBuilding(rec);
+  online.broadcastEvent('deconstruct', { id: rec.typeId, x: rec.pos.x, y: rec.pos.y, z: rec.pos.z });
   refundCost(rec.def.cost);
   fireLaser(pos, 0xff7b54);
   toolRecoil = 0.22;
@@ -1172,11 +1273,16 @@ function throwPhysicsItem() {
   showToast('❄️ 物理アイテムを投げた！（水に浮いて転がります）', '#9ef7ff');
 }
 
-// [M] 隕石シャワーイベント（通常／イリジウム／ウラン誘致対応！）
-function triggerMeteorEvent(count = 2, forcedType = null) {
+// [M] 隕石シャワーイベント（オンライン全員に同じ隕石シャワーを同期落下！）
+function triggerMeteorEvent(count = 2, forcedType = null, fromRemote = false, centerX = null, centerZ = null) {
   if (gameState !== 'playing') return;
   sound.init();
   sound.playNova();
+  const cx = centerX !== null ? centerX : player.pos.x;
+  const cz = centerZ !== null ? centerZ : player.pos.z;
+  if (!fromRemote) {
+    online.broadcastEvent('meteor', { count, forcedType, centerX: cx, centerZ: cz });
+  }
   const label = forcedType ? `${RESOURCE_DEFS[forcedType].icon}${RESOURCE_DEFS[forcedType].name}小惑星` : '希少鉱石隕石';
   showToast(`☄️ 隕石シャワー接近！上空から${label}が落下中！`, '#ffd166');
 
@@ -1185,8 +1291,8 @@ function triggerMeteorEvent(count = 2, forcedType = null) {
       if (gameState === 'title') return;
       const ang = Math.random() * Math.PI * 2;
       const dist = 16 + Math.random() * 26;
-      const tx = player.pos.x + Math.cos(ang) * dist;
-      const tz = player.pos.z + Math.sin(ang) * dist;
+      const tx = cx + Math.cos(ang) * dist;
+      const tz = cz + Math.sin(ang) * dist;
       const startPos = new THREE.Vector3(tx - 24, 50, tz - 18);
 
       const meteorMesh = new THREE.Mesh(
@@ -1252,6 +1358,7 @@ function saveGame() {
         stageIdx: state.stageIdx,
         victoryShown: state.victoryShown,
         unlockedIds: state.unlockedIds,
+        shared: state.shared,
         buildings: world.placedBuildings.map((b) => ({
           id: b.typeId, x: b.pos.x, y: b.pos.y, z: b.pos.z, yaw: b.yaw || 0
         }))
@@ -1283,6 +1390,7 @@ function loadGame() {
     if (typeof data.stageIdx === 'number') state.stageIdx = data.stageIdx;
     if (data.victoryShown) state.victoryShown = true;
     if (Array.isArray(data.unlockedIds)) state.unlockedIds = data.unlockedIds;
+    if (data.shared && typeof data.shared === 'object') Object.assign(state.shared, data.shared);
     if (Array.isArray(data.openedCrates)) {
       state.openedCrates = data.openedCrates;
       for (const cid of data.openedCrates) {
@@ -1509,6 +1617,7 @@ btnDepositOres.addEventListener('click', () => {
   }
   if (moved > 0) {
     sound.playPickup();
+    online.broadcastEvent('locker_sync', { locker: state.locker });
     showToast(`🗄️ 鉱石 ${moved} 個をロッカーへ預けました！`, '#7ef2c9');
     renderLockerModal();
     renderBuildBar();

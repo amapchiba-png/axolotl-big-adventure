@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=420';
+import { Axolotl3D } from './axolotl3d.js?v=430';
 
 const PEER_PREFIX = 'axolotl-planet-v1-';
 const SESSION_KEY = 'axolotl_online_session_v1';
@@ -7,7 +7,7 @@ const SESSION_KEY = 'axolotl_online_session_v1';
 export class OnlineManager {
   constructor(scene, callbacks) {
     this.scene = scene;
-    this.callbacks = callbacks; // { onBuild, onSyncState, onChat, onStatus, getFullState }
+    this.callbacks = callbacks; // { onBuild, onWorldEvent, onSyncState, onChat, onStatus, getFullState }
     this.peer = null;
     this.isHost = false;
     this.roomCode = null;
@@ -16,6 +16,7 @@ export class OnlineManager {
     this.myName = '開拓隊員';
     this.myMorph = 'leucistic';
     this.sendTimer = 0;
+    this.syncTimer = 0;
     this._reconnectTimer = null;
     this._hostRetryCount = 0;
     this._intentionalLeave = false;
@@ -301,8 +302,18 @@ export class OnlineManager {
       if (this.isHost) {
         this._broadcastExcept(fromPeerId, msg);
       }
+    } else if (msg.type === 'world_event') {
+      if (this.callbacks.onWorldEvent) {
+        this.callbacks.onWorldEvent(msg.eventType, msg.payload, msg.sender || '仲間');
+      }
+      if (this.isHost) {
+        this._broadcastExcept(fromPeerId, msg);
+      }
     } else if (msg.type === 'full_state') {
-      this.callbacks.onSyncState(msg.state);
+      this.callbacks.onSyncState(msg.state, !!msg.silent);
+      if (this.isHost) {
+        this._broadcastExcept(fromPeerId, msg);
+      }
     } else if (msg.type === 'host_reloading') {
       this.callbacks.onChat('システム', '🔄 ホストがゲームを更新中... 完了後自動で再接続します！');
       this.callbacks.onStatus(`ホスト更新中 (${this.roomCode}) — 自動再接続待機中...`, this.roomCode);
@@ -324,6 +335,18 @@ export class OnlineManager {
   broadcastBuild(build) {
     if (this.connections.size === 0) return;
     this._broadcast({ type: 'build', build });
+  }
+
+  // 将来追加されるあらゆる機能もすべて共有できる汎用イベント同期！
+  broadcastEvent(eventType, payload = {}) {
+    if (this.connections.size === 0) return;
+    this._broadcast({ type: 'world_event', eventType, payload, sender: this.myName });
+  }
+
+  // 惑星全体の共有状態スナップショットを全員へ同期
+  broadcastFullState(silent = true) {
+    if (this.connections.size === 0 || !this.callbacks.getFullState) return;
+    this._broadcast({ type: 'full_state', state: this.callbacks.getFullState(), silent });
   }
 
   sendChat(text) {
@@ -348,6 +371,15 @@ export class OnlineManager {
           name: this.myName,
           morph: this.myMorph
         });
+      }
+
+      // ホストは3.5秒ごとに全共有状態（Ti・倍率・ロッカー・解放・時間・将来追加要素）を自動同期！
+      if (this.isHost && this.callbacks.getFullState) {
+        this.syncTimer += dt;
+        if (this.syncTimer >= 3.5) {
+          this.syncTimer = 0;
+          this.broadcastFullState(true);
+        }
       }
     }
 

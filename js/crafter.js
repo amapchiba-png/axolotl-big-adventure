@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=450';
-import { PhysicsWorld } from './physics.js?v=450';
+import { SoundManager } from './sound.js?v=460';
+import { PhysicsWorld } from './physics.js?v=460';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=450';
+} from './game-data.js?v=460';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,10 +27,13 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=450';
-import { OnlineManager } from './online.js?v=450';
+} from './planet-world.js?v=460';
+import { OnlineManager } from './online.js?v=460';
 
-const SAVE_KEY = 'axolotl_planet_crafter_v3';
+const LEGACY_SAVE_KEY = 'axolotl_planet_crafter_v3';
+const SAVE_INDEX_KEY = 'axolotl_planet_worlds_v1';
+const ACTIVE_SLOT_KEY = 'axolotl_planet_active_slot_v1';
+const SLOT_PREFIX = 'axolotl_planet_slot_';
 
 // === DOM ===
 const container = document.getElementById('canvas-container');
@@ -45,10 +48,12 @@ const crafterModal = document.getElementById('crafter-modal');
 const inventoryModal = document.getElementById('inventory-modal');
 const lockerModal = document.getElementById('locker-modal');
 const screenTiModal = document.getElementById('screen-ti-modal');
+const saveModal = document.getElementById('save-modal');
 const rocketModal = document.getElementById('rocket-modal');
 const helpModal = document.getElementById('help-modal');
 const victoryModal = document.getElementById('victory-modal');
 
+const btnSaves = document.getElementById('btn-saves');
 const btnInventory = document.getElementById('btn-inventory');
 const btnCrafter = document.getElementById('btn-crafter');
 const btnBlueprint = document.getElementById('btn-blueprint');
@@ -58,7 +63,7 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — マイクラ準拠操作＆全要素共有・全14バイオーム`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 複数セーブデータ管理＆マイクラ準拠操作`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');
@@ -73,6 +78,17 @@ const btnCloseInventory = document.getElementById('btn-close-inventory');
 const btnCloseLocker = document.getElementById('btn-close-locker');
 const btnCloseScreenTi = document.getElementById('btn-close-screen-ti');
 const btnCloseRocket = document.getElementById('btn-close-rocket');
+const btnCloseSave = document.getElementById('btn-close-save');
+const btnManualSave = document.getElementById('btn-manual-save');
+const newWorldNameInput = document.getElementById('new-world-name');
+const btnCreateWorld = document.getElementById('btn-create-world');
+const saveListEl = document.getElementById('save-list');
+const btnExportSave = document.getElementById('btn-export-save');
+const importSaveInput = document.getElementById('import-save-input');
+const btnImportSave = document.getElementById('btn-import-save');
+const titleSaveListEl = document.getElementById('title-save-list');
+const titleNewWorldNameInput = document.getElementById('title-new-world-name');
+const btnTitleCreateWorld = document.getElementById('btn-title-create-world');
 const rocketGrid = document.getElementById('rocket-grid');
 const rocketModalMult = document.getElementById('rocket-modal-mult');
 const btnCraftO2 = document.getElementById('btn-craft-o2');
@@ -734,6 +750,7 @@ function closeAllModals() {
   inventoryModal.classList.add('hidden');
   lockerModal.classList.add('hidden');
   screenTiModal.classList.add('hidden');
+  saveModal.classList.add('hidden');
   rocketModal.classList.add('hidden');
   helpModal.classList.add('hidden');
   victoryModal.classList.add('hidden');
@@ -1385,40 +1402,95 @@ function triggerMeteorEvent(count = 2, forcedType = null, fromRemote = false, ce
   }
 }
 
-// === セーブ＆ロード ===
+// === 複数セーブデータ（ワールド）管理 ===
+let saveWorlds = [];
+let activeSlotId = 'world_1';
+
+function readSaveIndex() {
+  try {
+    const raw = localStorage.getItem(SAVE_INDEX_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {}
+  return null;
+}
+
+function writeSaveIndex() {
+  try {
+    localStorage.setItem(SAVE_INDEX_KEY, JSON.stringify(saveWorlds));
+    localStorage.setItem(ACTIVE_SLOT_KEY, activeSlotId);
+  } catch {}
+}
+
+function initSaveSlots() {
+  let list = readSaveIndex();
+  if (!list) {
+    // 既存の旧セーブがあれば自動で「メインワールド」へ引き継ぎ！
+    const legacy = localStorage.getItem(LEGACY_SAVE_KEY);
+    const id = 'world_1';
+    let ti = 0, stageIdx = 0, bCount = 0;
+    if (legacy) {
+      localStorage.setItem(SLOT_PREFIX + id, legacy);
+      try {
+        const d = JSON.parse(legacy);
+        if (d.metrics) ti = (d.metrics.heat || 0) + (d.metrics.pressure || 0) + (d.metrics.oxygen || 0) + (d.metrics.biomass || 0);
+        stageIdx = d.stageIdx || 0;
+        bCount = Array.isArray(d.buildings) ? d.buildings.length : 0;
+      } catch {}
+    }
+    list = [{ id, name: '惑星プライム #1', ti, stageIdx, bCount, updatedAt: Date.now() }];
+  }
+  saveWorlds = list;
+  const savedActive = localStorage.getItem(ACTIVE_SLOT_KEY);
+  activeSlotId = saveWorlds.some((w) => w.id === savedActive) ? savedActive : saveWorlds[0].id;
+  writeSaveIndex();
+}
+
+function buildSavePayload() {
+  return {
+    morph: state.morph,
+    hp: state.hp,
+    o2: state.o2,
+    water: state.water,
+    food: state.food,
+    gear: state.gear,
+    inv: state.inv,
+    locker: state.locker,
+    openedCrates: state.openedCrates,
+    rocketCount: state.rocketCount,
+    rocketBonuses: state.rocketBonuses,
+    gpsUnlocked: state.gpsUnlocked,
+    metrics: state.metrics,
+    stageIdx: state.stageIdx,
+    victoryShown: state.victoryShown,
+    unlockedIds: state.unlockedIds,
+    shared: state.shared,
+    buildings: world.placedBuildings.map((b) => ({
+      id: b.typeId, x: b.pos.x, y: b.pos.y, z: b.pos.z, yaw: b.yaw || 0
+    }))
+  };
+}
+
 function saveGame() {
   try {
-    localStorage.setItem(
-      SAVE_KEY,
-      JSON.stringify({
-        morph: state.morph,
-        hp: state.hp,
-        o2: state.o2,
-        water: state.water,
-        food: state.food,
-        gear: state.gear,
-        inv: state.inv,
-        locker: state.locker,
-        openedCrates: state.openedCrates,
-        rocketCount: state.rocketCount,
-        rocketBonuses: state.rocketBonuses,
-        gpsUnlocked: state.gpsUnlocked,
-        metrics: state.metrics,
-        stageIdx: state.stageIdx,
-        victoryShown: state.victoryShown,
-        unlockedIds: state.unlockedIds,
-        shared: state.shared,
-        buildings: world.placedBuildings.map((b) => ({
-          id: b.typeId, x: b.pos.x, y: b.pos.y, z: b.pos.z, yaw: b.yaw || 0
-        }))
-      })
-    );
+    const payload = buildSavePayload();
+    localStorage.setItem(SLOT_PREFIX + activeSlotId, JSON.stringify(payload));
+    const meta = saveWorlds.find((w) => w.id === activeSlotId);
+    if (meta) {
+      meta.ti = getTi();
+      meta.stageIdx = state.stageIdx;
+      meta.bCount = world.placedBuildings.length;
+      meta.updatedAt = Date.now();
+    }
+    writeSaveIndex();
   } catch {}
 }
 
 function loadGame() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SLOT_PREFIX + activeSlotId);
     if (!raw) return false;
     const data = JSON.parse(raw);
     if (data.morph) state.morph = data.morph;
@@ -1458,6 +1530,90 @@ function loadGame() {
     return false;
   }
 }
+
+function createNewSaveWorld(rawName) {
+  const name = (rawName || '').trim() || `惑星プライム #${saveWorlds.length + 1}`;
+  const id = `world_${Date.now()}`;
+  saveWorlds.unshift({ id, name, ti: 0, stageIdx: 0, bCount: 0, updatedAt: Date.now() });
+  activeSlotId = id;
+  writeSaveIndex();
+  if (gameState === 'playing' || gameState === 'modal') {
+    window.location.reload();
+  } else {
+    renderSaveLists();
+  }
+}
+
+function switchToSaveWorld(id) {
+  if (id === activeSlotId && gameState !== 'title') return;
+  if (gameState === 'playing' || gameState === 'modal') saveGame();
+  activeSlotId = id;
+  writeSaveIndex();
+  if (gameState === 'playing' || gameState === 'modal') {
+    window.location.reload();
+  } else {
+    renderSaveLists();
+  }
+}
+
+function deleteSaveWorld(id) {
+  if (saveWorlds.length <= 1) {
+    showToast('⚠️ 最後の1つのワールドは削除できません（新規作成後に削除可）', '#ffd166');
+    return;
+  }
+  localStorage.removeItem(SLOT_PREFIX + id);
+  saveWorlds = saveWorlds.filter((w) => w.id !== id);
+  const deletedActive = activeSlotId === id;
+  if (deletedActive) activeSlotId = saveWorlds[0].id;
+  writeSaveIndex();
+  if (deletedActive && gameState !== 'title') {
+    window.location.reload();
+  } else {
+    renderSaveLists();
+    showToast('🗑️ セーブデータを削除しました', '#fecdd3');
+  }
+}
+
+function renderSaveLists() {
+  const renderInto = (el, inGame) => {
+    if (!el) return;
+    el.innerHTML = '';
+    for (const w of saveWorlds) {
+      const isAct = w.id === activeSlotId;
+      const row = document.createElement('div');
+      row.className = `save-slot-row${isAct ? ' active' : ''}`;
+      const dtStr = w.updatedAt ? new Date(w.updatedAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      row.innerHTML = `
+        <div class="save-slot-info">
+          <span class="save-slot-name">${isAct ? '▶ ' : ''}${w.name}</span>
+          <span class="save-slot-meta">STAGE ${w.stageIdx || 0} / ${formatTi(w.ti || 0)} / 設備${w.bCount || 0}個${dtStr ? ` (${dtStr})` : ''}</span>
+        </div>
+        <div class="save-slot-btns">
+          ${inGame && !isAct ? '<button type="button" class="mini-btn switch-btn">切替</button>' : ''}
+          ${saveWorlds.length > 1 ? '<button type="button" class="mini-btn del-btn" style="border-color:rgba(251,113,133,0.5);color:#fecdd3;">削除</button>' : ''}
+        </div>
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        if (!inGame) {
+          activeSlotId = w.id;
+          writeSaveIndex();
+          renderSaveLists();
+        }
+      });
+      const sw = row.querySelector('.switch-btn');
+      if (sw) sw.addEventListener('click', () => switchToSaveWorld(w.id));
+      const del = row.querySelector('.del-btn');
+      if (del) del.addEventListener('click', () => deleteSaveWorld(w.id));
+      el.appendChild(row);
+    }
+  };
+  renderInto(titleSaveListEl, false);
+  renderInto(saveListEl, true);
+}
+
+initSaveSlots();
+renderSaveLists();
 
 // === HUD 更新 ===
 function updateHud() {
@@ -1628,6 +1784,47 @@ btnSound.addEventListener('click', () => {
   sound.init();
   btnSound.textContent = sound.toggleMute() ? '🔇' : '🔊';
 });
+btnSaves.addEventListener('click', () => {
+  sound.init();
+  if (!saveModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
+  else openModal(saveModal, renderSaveLists);
+});
+btnCloseSave.addEventListener('click', () => { closeAllModals(); requestLock(); });
+btnManualSave.addEventListener('click', () => {
+  saveGame();
+  renderSaveLists();
+  sound.playPickup();
+  showToast('💾 現在のワールドを手動セーブしました！', '#7ef2c9');
+});
+btnCreateWorld.addEventListener('click', () => {
+  saveGame();
+  createNewSaveWorld(newWorldNameInput.value);
+});
+btnTitleCreateWorld.addEventListener('click', () => {
+  sound.init();
+  sound.playPickup();
+  createNewSaveWorld(titleNewWorldNameInput.value);
+  titleNewWorldNameInput.value = '';
+});
+btnExportSave.addEventListener('click', () => {
+  saveGame();
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(buildSavePayload()))));
+  navigator.clipboard?.writeText(code);
+  showToast('📤 バックアップコードをクリップボードへコピーしました！', '#ffd166');
+});
+btnImportSave.addEventListener('click', () => {
+  const raw = (importSaveInput.value || '').trim();
+  if (!raw) return showToast('⚠️ バックアップコードを貼り付けてください', '#ff9ebb');
+  try {
+    const json = decodeURIComponent(escape(atob(raw)));
+    JSON.parse(json);
+    localStorage.setItem(SLOT_PREFIX + activeSlotId, json);
+    showToast('📥 セーブデータを復元しました！再読み込みします...', '#7ef2c9');
+    setTimeout(() => window.location.reload(), 600);
+  } catch {
+    showToast('❌ 無効なバックアップコードです', '#ff9ebb');
+  }
+});
 btnInventory.addEventListener('click', () => {
   sound.init();
   if (!inventoryModal.classList.contains('hidden')) { closeAllModals(); requestLock(); }
@@ -1723,7 +1920,7 @@ btnHelp.addEventListener('click', () => {
   openModal(helpModal);
 });
 btnResetSave.addEventListener('click', () => {
-  localStorage.removeItem(SAVE_KEY);
+  localStorage.removeItem(SLOT_PREFIX + activeSlotId);
   window.location.reload();
 });
 
@@ -1737,6 +1934,7 @@ function startGameSession(skipLock = false) {
   hud.classList.remove('hidden');
   crosshair.classList.remove('hidden');
   handGroup.visible = true;
+  btnSaves.classList.remove('hidden');
   btnInventory.classList.remove('hidden');
   btnCrafter.classList.remove('hidden');
   btnBlueprint.classList.remove('hidden');

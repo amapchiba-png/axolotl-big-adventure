@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="crafter.css?v=450" />
+  <link rel="stylesheet" href="crafter.css?v=460" />
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script type="importmap">
     {
@@ -29,7 +29,8 @@
 
     <!-- 右上常設コントロール（持ち物・クラフト・設計図・解体・ライト・更新・オンライン・通信・ガイド・音） -->
     <div class="top-controls">
-      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.5.0</span>
+      <span class="version-pill" id="version-pill" title="現在のビルドバージョン">v4.6.0</span>
+      <button id="btn-saves" class="icon-btn hidden" title="セーブデータ管理・手動セーブ">💾</button>
       <button id="btn-inventory" class="icon-btn hidden" title="バックパック＆装備 [E / I]">🎒</button>
       <button id="btn-crafter" class="icon-btn hidden" title="クラフトステーション [C]">⚒️</button>
       <button id="btn-blueprint" class="icon-btn hidden" title="設計図・建築メニュー [B / Tab]">🛠️</button>
@@ -289,6 +290,34 @@
       </div>
     </div>
 
+    <!-- セーブデータ管理モーダル（複数ワールド作成・切替・手動セーブ・書き出し/復元） -->
+    <div id="save-modal" class="overlay hidden">
+      <div class="glass-card blueprint-card">
+        <div class="bp-header">
+          <h2 class="modal-title">💾 セーブデータ管理（複数ワールド）</h2>
+          <button class="mini-btn o2-craft-btn" id="btn-manual-save" type="button">💾 今すぐ手動セーブ</button>
+        </div>
+
+        <div class="save-create-row">
+          <input id="new-world-name" type="text" maxlength="20" placeholder="新しいワールド名（例: 惑星プライム #2）" />
+          <button class="mini-btn" id="btn-create-world" type="button">➕ 新規ワールド作成</button>
+        </div>
+
+        <div class="save-list" id="save-list"></div>
+
+        <div class="save-backup-row">
+          <button class="mini-btn" id="btn-export-save" type="button">📤 現ワールドをコピー</button>
+          <input id="import-save-input" type="text" placeholder="バックアップコードを貼り付けて復元..." />
+          <button class="mini-btn" id="btn-import-save" type="button">📥 復元</button>
+        </div>
+
+        <div class="bp-footer">
+          <span class="bp-hint">💡 複数ワールドを自由に作って切り替え可能！自動セーブ＋手動セーブ両対応</span>
+          <button class="primary-btn bp-close-btn" id="btn-close-save">閉じる (Esc)</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ロケット発射コンソールモーダル ([E] at ロケット発射台) -->
     <div id="rocket-modal" class="overlay hidden">
       <div class="glass-card blueprint-card">
@@ -362,13 +391,22 @@
           </div>
         </div>
 
+        <div class="title-save-box">
+          <div class="section-label">💾 セーブデータ（ワールド選択・新規作成）</div>
+          <div class="title-save-list" id="title-save-list"></div>
+          <div class="save-create-row" style="margin-bottom:0;">
+            <input id="title-new-world-name" type="text" maxlength="20" placeholder="新しいワールド名を入力..." />
+            <button class="mini-btn" id="btn-title-create-world" type="button">➕ 新規作成</button>
+          </div>
+        </div>
+
         <div class="title-actions">
-          <button id="btn-start" class="primary-btn">🚀 惑星プライムへ降下する</button>
+          <button id="btn-start" class="primary-btn">🚀 選択中のワールドへ降下する</button>
           <div class="title-sub-row">
             <button id="btn-title-refresh" class="secondary-btn" type="button">🔄 最新版に更新</button>
             <a href="rpg.html" class="secondary-link">⚔️ RPGモード</a>
           </div>
-          <div class="title-version" id="title-version">BUILD v4.5.0 — マイクラ準拠操作＆全要素共有・全14バイオーム</div>
+          <div class="title-version" id="title-version">BUILD v4.6.0 — 複数セーブデータ管理＆マイクラ準拠操作</div>
         </div>
       </div>
     </main>
@@ -387,7 +425,7 @@
     </div>
   </div>
 
-  <script type="module" src="js/crafter.js?v=450"></script>
+  <script type="module" src="js/crafter.js?v=460"></script>
   <script src="js/melosync-tracker.js" data-melosync-game-id="axolotl-big-adventure" data-melosync-game-name="Axolotl Big Adventure" defer></script>
 </body>
 </html>

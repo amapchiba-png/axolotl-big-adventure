@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=410';
-import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=410';
+import { Axolotl3D } from './axolotl3d.js?v=420';
+import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=420';
 
 export { RESOURCE_DEFS, BUILDINGS };
 
@@ -9,17 +9,23 @@ export const GRID_SIZE = 4.0;
 
 export function getBiomeName(x, z) {
   const dist = Math.hypot(x, z);
-  if (dist < 72) return '着陸地点（中央盆地）';
-  if (dist > 295) return '外周：大赤色山脈';
+  if (dist < 68) return '中央：着陸地点（中央盆地＆大湖）';
+  if (dist > 305) return '外周：大赤色山脈';
+  if (Math.hypot(x - 5, z + 112) < 44) return '北：硫黄の毒霧地帯（Sulfur Fields）';
+  if (Math.hypot(x - 215, z + 195) < 58) return '北東奥：灼熱の火山カルデラ';
   if (Math.hypot(x - 92, z + 85) < 42) return '北東：イリジウム大洞窟';
-  if (Math.hypot(x + 115, z + 105) < 46) return '北西：ウラン・クレーター';
-  if (Math.hypot(x + 110, z - 10) < 48) return '西：アルミニウムの丘';
-  if (Math.hypot(x - 15, z - 145) < 45) return '南：古代の異星遺跡（ワーデン神殿）';
-  if (Math.hypot(x - 140, z + 5) < 40) return '東：放棄された前哨基地';
-  if (x >= 0 && z < 0) return '北東：イリジウム渓谷';
-  if (x < 0 && z < 0) return '北西：氷の氷河谷';
-  if (x >= 0 && z >= 0) return '南東：巨大墜落船の残骸';
-  return '南西：大アーチ・砂の滝';
+  if (Math.hypot(x - 245, z + 5) < 54) return '東奥：巨大隕石クレーター';
+  if (Math.hypot(x - 140, z + 5) < 38) return '東：高台メサ（放棄された前哨基地）';
+  if (Math.hypot(x - 210, z - 190) < 60) return '南東奥：発光キノコ渓谷（Mushroom River）';
+  if (Math.hypot(x - 15, z - 145) < 42) return '南：古代の異星遺跡（ワーデン神殿）';
+  if (Math.hypot(x - 0, z - 248) < 54) return '南奥：紫水晶の結晶渓谷（Amethyst Canyon）';
+  if (Math.hypot(x + 110, z - 10) < 46) return '西：アルミニウムの丘（Aluminum Hills）';
+  if (Math.hypot(x + 215, z - 5) < 56) return '西奥：重力異常・浮遊岩渓谷';
+  if (Math.hypot(x + 115, z + 105) < 48) return '北西：ウラン・クレーター';
+  if (x >= 0 && z < 0) return '北東：赤色イリジウム渓谷';
+  if (x < 0 && z < 0) return '北西：氷の氷河谷（Glacier Valley）';
+  if (x >= 0 && z >= 0) return '南東：黄金砂丘＆巨大墜落船';
+  return '南西：大アーチ＆砂の滝';
 }
 
 // === 物理ベース環境反射マップ（金属・ガラス・氷・水面が現実の空と太陽を反射！） ===
@@ -181,24 +187,72 @@ const SOLAR_TEX = createSolarTexture();
 const METAL_TEX = createMetalPanelTexture();
 const GRATING_TEX = createGratingTexture();
 
-// 半径420mの超広大地形（中央湖盆地＋4方向の個性的な峡谷・氷河・高台・外周大山脈）
+// 半径420mの超広大・多彩な地質地形（中央湖盆地＋火山カルデラ・巨大隕石クレーター・メサ台地・キノコ渓谷・紫水晶峡谷・硫黄盆地・浮遊岩裂谷・砂丘・外周大山脈！）
 export function getTerrainY(x, z) {
   const dist = Math.hypot(x, z);
-  // 中央の高台（宇宙ポッドの島）
+  // 中央の高台（着陸ポッドの島）＆広大な湖クレーター盆地
   const centerIsland = Math.exp(-(dist * dist) / 320) * 5.6;
-  // 中央の広大な湖クレーター盆地（半径24〜82m）
   const basinRing = Math.exp(-Math.pow((dist - 50) / 26, 2)) * -6.2;
-  // 遠方にも点在するサブ湖・渓谷のくぼみ
-  const valleyWaves =
-    Math.sin(x * 0.022) * Math.cos(z * 0.022) * 8.5 +
-    Math.sin(x * 0.052 + z * 0.044) * 3.2 +
-    Math.cos(x * 0.12 - z * 0.1) * 1.1;
-  // 外周の壮大な山脈（半径290m以降）
-  const outerMountains = Math.max(0, (dist - 280) * 0.28);
-  // 中央付近は穏やかに
-  const farBlend = Math.min(1, Math.max(0, (dist - 24) / 55));
 
-  return -0.6 + centerIsland + basinRing + valleyWaves * farBlend + outerMountains;
+  // 基本の自然な起伏（中央付近は穏やかに）
+  const farBlend = Math.min(1, Math.max(0, (dist - 24) / 55));
+  const baseWaves =
+    (Math.sin(x * 0.022) * Math.cos(z * 0.022) * 6.8 +
+      Math.sin(x * 0.052 + z * 0.044) * 2.6 +
+      Math.cos(x * 0.12 - z * 0.1) * 0.9) * farBlend;
+
+  // 1. 北東奥：灼熱の火山カルデラ（外輪山 +23m、中央カルデラ火口へ落ち込む！）
+  const dVolc = Math.hypot(x - 215, z + 195);
+  const volcCone = Math.exp(-(dVolc * dVolc) / 2100) * 26.0 - Math.exp(-(dVolc * dVolc) / 420) * 19.0;
+
+  // 2. 東奥：巨大隕石クレーター（クレーター外縁 +15m、中央大穴 -11m！）
+  const dCrat = Math.hypot(x - 245, z + 5);
+  const craterRim = Math.exp(-Math.pow((dCrat - 34) / 11, 2)) * 15.0;
+  const craterPit = Math.exp(-(dCrat * dCrat) / 620) * -12.5;
+
+  // 3. 東：平らな段丘メサ台地（放棄された前哨基地の高台 +9m）
+  const dMesa = Math.hypot(x - 140, z + 5);
+  const mesa = (1 / (1 + Math.exp((dMesa - 26) * 0.28))) * 9.5;
+
+  // 4. 北：硫黄の毒霧盆地（平坦で低い硫黄池 -3.5m）
+  const dSulf = Math.hypot(x - 5, z + 112);
+  const sulfurBasin = Math.exp(-(dSulf * dSulf) / 1150) * -5.2;
+
+  // 5. 南東奥：キノコの川・深い渓谷（-8.5m）
+  const dMush = Math.hypot(x - 210, z - 190);
+  const mushGorge = Math.exp(-(dMush * dMush) / 1800) * -9.0;
+
+  // 6. 南奥：紫水晶の結晶渓谷（-7.5m）
+  const dAme = Math.hypot(x - 0, z - 248);
+  const ameCanyon = Math.exp(-(dAme * dAme) / 1450) * -8.2;
+
+  // 7. 西奥：重力異常・浮遊岩の下の深い裂谷（-9.5m）
+  const dGrav = Math.hypot(x + 215, z - 5);
+  const gravChasm = Math.exp(-(dGrav * dGrav) / 1600) * -10.0;
+
+  // 8. 南東：黄金砂丘の波紋リップル
+  const dDune = Math.hypot(x - 100, z - 90);
+  const dunes = Math.exp(-(dDune * dDune) / 2800) * Math.sin(x * 0.14 + z * 0.08) * 2.8;
+
+  // 外周の壮大な山脈（半径295m以降）
+  const outerMountains = Math.max(0, (dist - 295) * 0.3);
+
+  return (
+    -0.6 +
+    centerIsland +
+    basinRing +
+    baseWaves +
+    volcCone +
+    craterRim +
+    craterPit +
+    mesa +
+    sulfurBasin +
+    mushGorge +
+    ameCanyon +
+    gravChasm +
+    dunes +
+    outerMountains
+  );
 }
 
 // === リアルな3D資源クラスター造形（原作の全10種鉱石＆結晶） ===
@@ -984,7 +1038,7 @@ export class PlanetWorld3D {
 
   _buildTerrain() {
     const size = PLANET_RADIUS * 2.25;
-    const geo = new THREE.PlaneGeometry(size, size, 160, 160);
+    const geo = new THREE.PlaneGeometry(size, size, 180, 180);
     geo.rotateX(-Math.PI / 2);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -1246,7 +1300,133 @@ export class PlanetWorld3D {
       this.physics.addStaticRamp(ox, oy - 1.0, oz - 2.5, 2.3, 1.2, 1.6, Math.PI, oo);
     }
 
-    // GPSレーダー＆コンパス用ランドマーク登録
+    // 8. 北：硫黄の毒霧地帯（Sulfur Fields — 黄色く光る硫黄噴気孔＆硫黄池！）
+    const sx = 5, sz = -112;
+    const sy = getTerrainY(sx, sz);
+    const sulfurPool = new THREE.Mesh(
+      new THREE.CircleGeometry(18, 24),
+      new THREE.MeshStandardMaterial({ color: 0xeab308, emissive: 0xca8a04, emissiveIntensity: 0.55, roughness: 0.2 })
+    );
+    sulfurPool.rotation.x = -Math.PI / 2;
+    sulfurPool.position.set(sx, sy + 0.15, sz);
+    this.scene.add(sulfurPool);
+    const ventMat = new THREE.MeshStandardMaterial({ color: 0xd4b238, emissive: 0x856404, emissiveIntensity: 0.3, roughness: 0.85 });
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const r = 8 + (i % 3) * 7.5;
+      const vx = sx + Math.cos(a) * r, vz = sz + Math.sin(a) * r;
+      const vy = getTerrainY(vx, vz);
+      const h = 2.5 + Math.random() * 4.5;
+      const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.8, h, 7), ventMat);
+      vent.position.set(vx, vy + h * 0.45, vz);
+      this.scene.add(vent);
+    }
+
+    // 9. 北東奥：灼熱の火山カルデラ（黒曜石スパイア＋火口の溶岩湖！）
+    const vx = 215, vz = -195;
+    const vy = getTerrainY(vx, vz);
+    const lavaLake = new THREE.Mesh(
+      new THREE.CircleGeometry(17, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff4500 })
+    );
+    lavaLake.rotation.x = -Math.PI / 2;
+    lavaLake.position.set(vx, vy + 0.5, vz);
+    this.scene.add(lavaLake);
+    const volcLight = new THREE.PointLight(0xff5500, 12, 65);
+    volcLight.position.set(vx, vy + 9, vz);
+    this.scene.add(volcLight);
+    const obsMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.22, metalness: 0.65 });
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const r = 20 + (i % 2) * 10;
+      const bx = vx + Math.cos(a) * r, bz = vz + Math.sin(a) * r;
+      const h = 8 + Math.random() * 14;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(2.2, h, 5), obsMat);
+      sp.position.set(bx, getTerrainY(bx, bz) + h * 0.4, bz);
+      this.scene.add(sp);
+    }
+
+    // 10. 東奥：巨大隕石クレーター（クレーター中央の超巨大発光隕石コア！）
+    const crX = 245, crZ = -5;
+    const crY = getTerrainY(crX, crZ);
+    const bigMeteor = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(6.5, 1),
+      new THREE.MeshStandardMaterial({ color: 0x292524, emissive: 0xf97316, emissiveIntensity: 0.85, roughness: 0.45, metalness: 0.6 })
+    );
+    bigMeteor.position.set(crX, crY + 4.2, crZ);
+    this.scene.add(bigMeteor);
+    const crLight = new THREE.PointLight(0xf97316, 10, 55);
+    crLight.position.set(crX, crY + 12, crZ);
+    this.scene.add(crLight);
+    if (this.physics) this.physics.addStaticCylinder(crX, crY, crZ, 6.2, 8.5);
+
+    // 11. 南東奥：原作名物「発光キノコ渓谷（Mushroom River）」— 巨大発光キノコ18本！
+    const mx = 210, mz = 190;
+    const stemMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.65 });
+    const capMats = [
+      new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x7e22ce, emissiveIntensity: 0.75, roughness: 0.35 }),
+      new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.75, roughness: 0.35 })
+    ];
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 4 + Math.random() * 44;
+      const x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r;
+      const y = getTerrainY(x, z);
+      const h = 4.5 + Math.random() * 7.5;
+      const mg = new THREE.Group();
+      mg.position.set(x, y, z);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, h, 8), stemMat);
+      st.position.y = h * 0.5;
+      mg.add(st);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(2.4 + Math.random() * 2.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), capMats[i % 2]);
+      cap.position.y = h * 0.92;
+      cap.scale.y = 0.58;
+      mg.add(cap);
+      this.scene.add(mg);
+      if (this.physics) this.physics.addStaticCylinder(x, y, z, 0.8, h);
+    }
+    const mushLight = new THREE.PointLight(0xa855f7, 8, 52);
+    mushLight.position.set(mx, getTerrainY(mx, mz) + 8, mz);
+    this.scene.add(mushLight);
+
+    // 12. 南奥：紫水晶＆ゼオライト結晶渓谷（Amethyst Canyon）
+    const ax = 0, az = 248;
+    const ameMat = new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x9333ea, emissiveIntensity: 0.85, roughness: 0.16, metalness: 0.35 });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const r = 6 + (i % 4) * 9.5;
+      const px = ax + Math.cos(a) * r, pz = az + Math.sin(a) * r;
+      const h = 4.5 + Math.random() * 8.5;
+      const crys = new THREE.Mesh(new THREE.OctahedronGeometry(1.5, 0), ameMat);
+      crys.scale.set(0.65, h * 0.48, 0.65);
+      crys.position.set(px, getTerrainY(px, pz) + h * 0.38, pz);
+      crys.rotation.set((Math.random() - 0.5) * 0.45, a, (Math.random() - 0.5) * 0.45);
+      this.scene.add(crys);
+    }
+
+    // 13. 西奥：重力異常・浮遊岩渓谷（空中に浮かぶ9つの浮遊島！）
+    const gx = -215, gz = 5;
+    this.floatingIslands = [];
+    const floatRockMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82 });
+    const floatCoreMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 1.0 });
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2;
+      const r = i === 0 ? 0 : 14 + (i % 3) * 11;
+      const fx = gx + Math.cos(a) * r, fz = gz + Math.sin(a) * r;
+      const baseY = getTerrainY(fx, fz) + 10 + (i % 3) * 6;
+      const fg = new THREE.Group();
+      fg.position.set(fx, baseY, fz);
+      const topRock = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 2.2, 4.2, 7), floatRockMat);
+      fg.add(topRock);
+      const antiCore = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), floatCoreMat);
+      antiCore.position.y = -3.0;
+      fg.add(antiCore);
+      this.scene.add(fg);
+      this.floatingIslands.push({ group: fg, baseY, phase: i * 0.9 });
+      if (this.physics) this.physics.addStaticBox(fx, baseY + 1.6, fz, 7.6, 0.5, 7.6, 0, 'float_island', false);
+    }
+
+    // GPSレーダー＆コンパス用 全13大ランドマーク登録
     this.landmarks = [
       { name: '墜落母船', icon: '🚢', x: wx, z: wz, color: '#f97316' },
       { name: 'イリジウム洞窟', icon: '💎', x: cx, z: cz, color: '#ff4d5a' },
@@ -1254,7 +1434,13 @@ export class PlanetWorld3D {
       { name: 'アルミの丘', icon: '🪙', x: alX, z: alZ, color: '#cbd5e1' },
       { name: '古代遺跡', icon: '🏛️', x: rx, z: rz, color: '#fbbf24' },
       { name: '前哨基地', icon: '⛺', x: ox, z: oz, color: '#38bdf8' },
-      { name: '砂の滝', icon: '🏜️', x: sfX, z: sfZ, color: '#e6b87a' }
+      { name: '砂の滝', icon: '🏜️', x: sfX, z: sfZ, color: '#e6b87a' },
+      { name: '硫黄地帯', icon: '🟡', x: sx, z: sz, color: '#eab308' },
+      { name: '火山カルデラ', icon: '🌋', x: vx, z: vz, color: '#ef4444' },
+      { name: '大隕石クレーター', icon: '☄️', x: crX, z: crZ, color: '#fb923c' },
+      { name: 'キノコ渓谷', icon: '🍄', x: mx, z: mz, color: '#a855f7' },
+      { name: '紫水晶渓谷', icon: '🔮', x: ax, z: az, color: '#c084fc' },
+      { name: '浮遊岩渓谷', icon: '🪨', x: gx, z: gz, color: '#38bdf8' }
     ];
   }
 
@@ -1288,7 +1474,14 @@ export class PlanetWorld3D {
       { id: 'crate_al_hills', x: -110, y: null, z: 10, loot: { aluminum: 5, titanium: 3, microchip: 1 } },
       { id: 'gold_ruins', x: 15, y: getTerrainY(15, 145) + 0.7, z: 141, golden: true, loot: { superAlloy: 4, microchip: 2, seed: 3 } },
       { id: 'crate_outpost', x: 140, y: getTerrainY(140, -5) + 0.22, z: -6, loot: { spaceFood: 3, waterBottle: 3, microchip: 1, aluminum: 2 } },
-      { id: 'crate_uranium', x: -115, y: null, z: -102, loot: { uranium: 4, superAlloy: 2, o2Capsule: 2 } }
+      { id: 'crate_uranium', x: -115, y: null, z: -102, loot: { uranium: 4, superAlloy: 2, o2Capsule: 2 } },
+      // 6. 新6バイオームの探索クレート＆黄金クレート！
+      { id: 'crate_sulfur', x: 12, y: null, z: -112, loot: { magnesium: 4, silicon: 3, aluminum: 2, waterBottle: 2 } },
+      { id: 'gold_volcano', x: 204, y: null, z: -188, golden: true, loot: { superAlloy: 4, iridium: 4, microchip: 1 } },
+      { id: 'gold_crater', x: 238, y: null, z: -2, golden: true, loot: { superAlloy: 5, uranium: 3, microchip: 1 } },
+      { id: 'crate_mushroom', x: 210, y: null, z: 185, loot: { seed: 4, spaceFood: 3, superAlloy: 2, microchip: 1 } },
+      { id: 'crate_amethyst', x: 4, y: null, z: 245, loot: { iridium: 3, uranium: 2, superAlloy: 2, microchip: 1 } },
+      { id: 'gold_floating', x: -215, y: getTerrainY(-215, 5) + 12.1, z: 5, golden: true, loot: { superAlloy: 5, microchip: 2, o2Capsule: 3 } }
     ];
 
     for (const s of specs) {
@@ -1346,27 +1539,69 @@ export class PlanetWorld3D {
     const norm = this.terrainGeo.attributes.normal;
     const colAttr = this.terrainGeo.attributes.color;
 
-    const cSand = new THREE.Color(0x8e6b54).lerp(new THREE.Color(0x8a8268), greenT);
-    const cSoil = new THREE.Color(0xa6583c).lerp(new THREE.Color(0x3f7a47), greenT);
+    const cSand = new THREE.Color(0x9c7458).lerp(new THREE.Color(0x8a8268), greenT);
+    const cSoil = new THREE.Color(0xb25c3c).lerp(new THREE.Color(0x3f7a47), greenT);
     const cRock = new THREE.Color(0x6b4132).lerp(new THREE.Color(0x5b6366), greenT);
     const cPeak = new THREE.Color(0x8c5642).lerp(new THREE.Color(0x7c8488), greenT);
+
+    // バイオーム固有の鮮やかな大地パレット！
+    const cSulfur = new THREE.Color(0xcab538);
+    const cVolcano = new THREE.Color(0x282124);
+    const cLavaGlow = new THREE.Color(0x9e2414);
+    const cGlacier = new THREE.Color(0xc8e7f8);
+    const cAluminum = new THREE.Color(0x6e7886);
+    const cMushroom = new THREE.Color(0x264b5e);
+    const cAmethyst = new THREE.Color(0x5c3c72);
+    const cDune = new THREE.Color(0xd19858);
+    const cIridium = new THREE.Color(0x8f2c28);
+    const cGrav = new THREE.Color(0x33475c);
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
       const y = pos.getY(i);
-      const ny = norm.getY(i); // 1に近いほど平坦、小さいほど急斜面
+      const z = pos.getZ(i);
+      const ny = norm.getY(i);
       const slope = 1 - Math.max(0, Math.min(1, ny));
 
-      if (y < 0.8) {
-        tmp.copy(cSand);
-      } else if (y > 6.8) {
-        tmp.copy(cPeak);
-      } else {
-        tmp.copy(cSoil);
+      if (y < 0.8) tmp.copy(cSand);
+      else if (y > 9.5) tmp.copy(cPeak);
+      else tmp.copy(cSoil);
+
+      // 各バイオームの地質色を滑らかにブレンド
+      const bSulf = Math.exp(-((x - 5) ** 2 + (z + 112) ** 2) / 1900);
+      if (bSulf > 0.04) tmp.lerp(cSulfur, Math.min(1, bSulf * 1.15));
+
+      const bVolc = Math.exp(-((x - 215) ** 2 + (z + 195) ** 2) / 3600);
+      if (bVolc > 0.04) {
+        const innerLava = Math.exp(-((x - 215) ** 2 + (z + 195) ** 2) / 480);
+        tmp.lerp(innerLava > 0.25 ? cLavaGlow : cVolcano, Math.min(1, bVolc * 1.2));
       }
-      // 急斜面はゴツゴツした露岩色へブレンド
-      if (slope > 0.14) {
-        tmp.lerp(cRock, Math.min(1, (slope - 0.14) * 3.5));
+
+      const bIce = Math.exp(-((x + 135) ** 2 + (z + 135) ** 2) / 6200);
+      if (bIce > 0.04) tmp.lerp(cGlacier, Math.min(1, bIce * 1.1));
+
+      const bAl = Math.exp(-((x + 110) ** 2 + (z - 10) ** 2) / 2400);
+      if (bAl > 0.04) tmp.lerp(cAluminum, Math.min(1, bAl * 1.05));
+
+      const bMush = Math.exp(-((x - 210) ** 2 + (z - 190) ** 2) / 3400);
+      if (bMush > 0.04) tmp.lerp(cMushroom, Math.min(1, bMush * 1.1));
+
+      const bAme = Math.exp(-((x - 0) ** 2 + (z - 248) ** 2) / 2800);
+      if (bAme > 0.04) tmp.lerp(cAmethyst, Math.min(1, bAme * 1.1));
+
+      const bDune = Math.exp(-((x - 100) ** 2 + (z - 90) ** 2) / 3600);
+      if (bDune > 0.04) tmp.lerp(cDune, Math.min(1, bDune * 0.85));
+
+      const bIri = Math.exp(-((x - 92) ** 2 + (z + 85) ** 2) / 2200);
+      if (bIri > 0.04) tmp.lerp(cIridium, Math.min(1, bIri * 0.95));
+
+      const bGrav = Math.exp(-((x + 215) ** 2 + (z - 5) ** 2) / 2800);
+      if (bGrav > 0.04) tmp.lerp(cGrav, Math.min(1, bGrav * 1.0));
+
+      // 急斜面は露岩色へブレンド
+      if (slope > 0.16) {
+        tmp.lerp(cRock, Math.min(0.85, (slope - 0.16) * 2.8));
       }
       colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
     }
@@ -2208,10 +2443,15 @@ export class PlanetWorld3D {
       this.auroraMat.color.setHSL(hue, 0.85, 0.6);
     }
 
-    // 古代ワーデン神殿オーブ回転＆南西「砂の滝 → ターコイズの滝」アニメーション！
+    // 古代ワーデン神殿オーブ回転＆浮遊岩ゆらぎ＆南西「砂の滝 → ターコイズの滝」アニメーション！
     if (this.wardenOrb) {
       this.wardenOrb.rotation.y += dt * 1.1;
       this.wardenOrb.position.y += Math.sin(this.time * 2.2) * dt * 0.35;
+    }
+    if (this.floatingIslands) {
+      for (const fi of this.floatingIslands) {
+        fi.group.position.y = fi.baseY + Math.sin(this.time * 0.9 + fi.phase) * 0.45;
+      }
     }
     if (this.sandfallPoints) {
       const isWater = tVal >= 1250;

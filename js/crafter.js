@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=410';
-import { PhysicsWorld } from './physics.js?v=410';
+import { SoundManager } from './sound.js?v=420';
+import { PhysicsWorld } from './physics.js?v=420';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=410';
+} from './game-data.js?v=420';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=410';
-import { OnlineManager } from './online.js?v=410';
+} from './planet-world.js?v=420';
+import { OnlineManager } from './online.js?v=420';
 
 const SAVE_KEY = 'axolotl_planet_crafter_v3';
 
@@ -58,7 +58,7 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 広大9バイオーム＆7大ランドマーク探索対応`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 全14バイオーム＆多彩地形（火山・巨大クレーター・キノコ渓谷・浮遊岩）`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');

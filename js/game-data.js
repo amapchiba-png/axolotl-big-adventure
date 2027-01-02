@@ -1,6 +1,6 @@
 // 原作『The Planet Crafter』完全再現データ定義（資源・超合金・T1〜T3設備・4種ロケット・指標別解放・全15ステージ）
 
-export const GAME_VERSION = 'v4.0.2';
+export const GAME_VERSION = 'v4.1.0';
 
 export const RESOURCE_DEFS = {
   iron: { name: '鉄', icon: '⚙️', color: 0x9aa5b1, kind: 'ore' },

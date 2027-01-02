@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { SoundManager } from './sound.js?v=402';
-import { PhysicsWorld } from './physics.js?v=402';
+import { SoundManager } from './sound.js?v=410';
+import { PhysicsWorld } from './physics.js?v=410';
 import {
   GAME_VERSION,
   RESOURCE_DEFS,
@@ -18,7 +18,7 @@ import {
   formatPressure,
   formatOxygen,
   formatBiomass
-} from './game-data.js?v=402';
+} from './game-data.js?v=410';
 import {
   PlanetWorld3D,
   PLANET_RADIUS,
@@ -27,8 +27,8 @@ import {
   getBiomeName,
   createBuildingMesh,
   buildRealisticEnvironment
-} from './planet-world.js?v=402';
-import { OnlineManager } from './online.js?v=402';
+} from './planet-world.js?v=410';
+import { OnlineManager } from './online.js?v=410';
 
 const SAVE_KEY = 'axolotl_planet_crafter_v3';
 
@@ -58,7 +58,7 @@ const btnRefresh = document.getElementById('btn-refresh');
 const versionPill = document.getElementById('version-pill');
 const titleVersionEl = document.getElementById('title-version');
 if (versionPill) versionPill.textContent = GAME_VERSION;
-if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 原作完全再現版（全15ステージ・全31設備・両面ドア対応）`;
+if (titleVersionEl) titleVersionEl.textContent = `BUILD ${GAME_VERSION} — 広大9バイオーム＆7大ランドマーク探索対応`;
 const btnTitleRefresh = document.getElementById('btn-title-refresh');
 const btnOnline = document.getElementById('btn-online');
 const btnComms = document.getElementById('btn-comms');
@@ -1417,9 +1417,11 @@ function drawGpsRadar() {
     gpsCtx.fill();
   };
 
-  // 着陸ポッド・墜落母船・建築物・未開封クレート
+  // 着陸ポッド・全7大ランドマーク・建築物・未開封クレート
   plot(world.podPos.x, world.podPos.z, '#34d399', 4);
-  if (world.wreckPos) plot(world.wreckPos.x, world.wreckPos.z, '#f97316', 4.5);
+  for (const lm of world.landmarks || []) {
+    plot(lm.x, lm.z, lm.color, 4.2);
+  }
   for (const b of world.placedBuildings) plot(b.pos.x, b.pos.z, '#38bdf8', 2.4);
   for (const c of world.supplyCrates) {
     if (!c.opened) plot(c.pos.x, c.pos.z, c.golden ? '#fbbf24' : '#60a5fa', c.golden ? 3.5 : 2.2);
@@ -2110,8 +2112,15 @@ function animate() {
     compassBiome.textContent = getBiomeName(player.pos.x, player.pos.z);
     compassCoords.textContent = `X:${Math.round(player.pos.x)} Y:${Math.round(player.pos.y)} Z:${Math.round(player.pos.z)}`;
     const podDist = Math.round(Math.hypot(player.pos.x - world.podPos.x, player.pos.z - world.podPos.z));
-    const wreckDist = world.wreckPos ? Math.round(Math.hypot(player.pos.x - world.wreckPos.x, player.pos.z - world.wreckPos.z)) : 0;
-    compassWp.textContent = `🏠 ${podDist}m | 🚢 ${wreckDist}m`;
+    let nearestLm = null;
+    let nearestD = Infinity;
+    for (const lm of world.landmarks || []) {
+      const ld = Math.hypot(player.pos.x - lm.x, player.pos.z - lm.z);
+      if (ld < nearestD) { nearestD = ld; nearestLm = lm; }
+    }
+    compassWp.textContent = nearestLm
+      ? `🏠 ${podDist}m | ${nearestLm.icon}${nearestLm.name} ${Math.round(nearestD)}m`
+      : `🏠 ${podDist}m`;
 
     drawGpsRadar();
     updateHud();

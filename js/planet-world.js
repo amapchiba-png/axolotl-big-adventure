@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { Axolotl3D } from './axolotl3d.js?v=402';
-import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=402';
+import { Axolotl3D } from './axolotl3d.js?v=410';
+import { RESOURCE_DEFS, BUILDINGS } from './game-data.js?v=410';
 
 export { RESOURCE_DEFS, BUILDINGS };
 
@@ -9,9 +9,15 @@ export const GRID_SIZE = 4.0;
 
 export function getBiomeName(x, z) {
   const dist = Math.hypot(x, z);
-  if (dist < 78) return '着陸地点（中央盆地）';
+  if (dist < 72) return '着陸地点（中央盆地）';
+  if (dist > 295) return '外周：大赤色山脈';
+  if (Math.hypot(x - 92, z + 85) < 42) return '北東：イリジウム大洞窟';
+  if (Math.hypot(x + 115, z + 105) < 46) return '北西：ウラン・クレーター';
+  if (Math.hypot(x + 110, z - 10) < 48) return '西：アルミニウムの丘';
+  if (Math.hypot(x - 15, z - 145) < 45) return '南：古代の異星遺跡（ワーデン神殿）';
+  if (Math.hypot(x - 140, z + 5) < 40) return '東：放棄された前哨基地';
   if (x >= 0 && z < 0) return '北東：イリジウム渓谷';
-  if (x < 0 && z < 0) return '北西：氷の渓谷・ウラン地帯';
+  if (x < 0 && z < 0) return '北西：氷の氷河谷';
   if (x >= 0 && z >= 0) return '南東：巨大墜落船の残骸';
   return '南西：大アーチ・砂の滝';
 }
@@ -1085,11 +1091,11 @@ export class PlanetWorld3D {
       this.physics.addStaticBox(wx + 5.0, wy + 0.2, wz, 0.4, 4.8, 18.0, 0, ow, true);
     }
 
-    // 2. 北西：氷の氷河谷（そびえ立つ巨大氷柱群）
+    // 2. 北西：氷の氷河谷＆ウラン・クレーター（光る緑の放射性結晶群＋墜落衛星！）
     const iceMat = new THREE.MeshPhysicalMaterial({
       color: 0xd8fbff, emissive: 0x2a88a8, emissiveIntensity: 0.22, roughness: 0.1, transmission: 0.45, transparent: true, opacity: 0.85
     });
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 20; i++) {
       const ix = -95 - Math.random() * 140;
       const iz = -90 - Math.random() * 140;
       const iy = getTerrainY(ix, iz);
@@ -1099,8 +1105,23 @@ export class PlanetWorld3D {
       spire.rotation.set((Math.random() - 0.5) * 0.28, Math.random() * 3, (Math.random() - 0.5) * 0.28);
       this.scene.add(spire);
     }
+    const ux = -115, uz = -105;
+    const uy = getTerrainY(ux, uz);
+    const uraMat = new THREE.MeshStandardMaterial({ color: 0x52ff6e, emissive: 0x16a34a, emissiveIntensity: 0.95, roughness: 0.2 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const r = 4 + (i % 3) * 4.5;
+      const h = 3.5 + Math.random() * 5.5;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.75, h, 6), uraMat);
+      rod.position.set(ux + Math.cos(a) * r, getTerrainY(ux + Math.cos(a) * r, uz + Math.sin(a) * r) + h * 0.4, uz + Math.sin(a) * r);
+      rod.rotation.set((Math.random() - 0.5) * 0.45, a, (Math.random() - 0.5) * 0.45);
+      this.scene.add(rod);
+    }
+    const uraLight = new THREE.PointLight(0x4ade80, 7, 45);
+    uraLight.position.set(ux, uy + 5, uz);
+    this.scene.add(uraLight);
 
-    // 3. 南西：大アーチ峡谷（巨大な自然の岩アーチ2連）
+    // 3. 南西：大アーチ峡谷＆砂の滝（湖誕生後はターコイズの滝へ変化！）
     const archMat = new THREE.MeshStandardMaterial({ color: 0x8a523c, roughness: 0.92 });
     for (const [ax, az, rot] of [[-120, 115, 0.4], [-175, 165, -0.3]]) {
       const ay = getTerrainY(ax, az);
@@ -1109,6 +1130,132 @@ export class PlanetWorld3D {
       arch.rotation.y = rot;
       this.scene.add(arch);
     }
+    const sfX = -120, sfZ = 115, sfY = getTerrainY(sfX, sfZ);
+    const sfCount = 220;
+    const sfPos = new Float32Array(sfCount * 3);
+    for (let i = 0; i < sfCount; i++) {
+      sfPos[i * 3] = sfX + (Math.random() - 0.5) * 6.5;
+      sfPos[i * 3 + 1] = sfY + Math.random() * 21;
+      sfPos[i * 3 + 2] = sfZ + (Math.random() - 0.5) * 3.2;
+    }
+    const sfGeo = new THREE.BufferGeometry();
+    sfGeo.setAttribute('position', new THREE.BufferAttribute(sfPos, 3));
+    this.sandfallMat = new THREE.PointsMaterial({ color: 0xe6b87a, size: 0.72, transparent: true, opacity: 0.85 });
+    this.sandfallPoints = new THREE.Points(sfGeo, this.sandfallMat);
+    this.sandfallBaseY = sfY;
+    this.scene.add(this.sandfallPoints);
+
+    // 4. 北東：中に入って探索できる「イリジウム大洞窟」（赤く輝く巨大な結晶群！）
+    const cx = 92, cz = -85;
+    const cy = getTerrainY(cx, cz);
+    const caveMat = new THREE.MeshStandardMaterial({ color: 0x3b2420, roughness: 0.94, side: THREE.DoubleSide });
+    const caveDome = new THREE.Mesh(new THREE.SphereGeometry(17, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), caveMat);
+    caveDome.position.set(cx, cy - 1.5, cz);
+    caveDome.scale.set(1.15, 0.82, 1.0);
+    this.scene.add(caveDome);
+    const iriCrysMat = new THREE.MeshStandardMaterial({ color: 0xff4d5a, emissive: 0xe11d48, emissiveIntensity: 0.95, roughness: 0.22, metalness: 0.35 });
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const r = 4.5 + (i % 3) * 3.6;
+      const h = 3.2 + Math.random() * 5.2;
+      const sp = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), iriCrysMat);
+      sp.scale.set(0.7, h * 0.5, 0.7);
+      sp.position.set(cx + Math.cos(a) * r, cy + h * 0.38, cz + Math.sin(a) * r);
+      sp.rotation.set((Math.random() - 0.5) * 0.4, a, (Math.random() - 0.5) * 0.4);
+      this.scene.add(sp);
+    }
+    const caveLight = new THREE.PointLight(0xff4d5a, 9, 42);
+    caveLight.position.set(cx, cy + 7, cz);
+    this.scene.add(caveLight);
+
+    // 5. 西：原作名物「アルミニウムの丘」（銀灰色の六角柱状節理スパイア28本！）
+    const alX = -110, alZ = 10;
+    const alMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.2, roughness: 0.3, metalness: 0.78 });
+    for (let i = 0; i < 28; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 4 + Math.random() * 38;
+      const x = alX + Math.cos(a) * r;
+      const z = alZ + Math.sin(a) * r;
+      const y = getTerrainY(x, z);
+      const h = 6 + Math.random() * 14;
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.9 + Math.random() * 0.7, 1.3 + Math.random() * 0.9, h, 6), alMat);
+      spire.position.set(x, y + h * 0.45, z);
+      spire.rotation.set((Math.random() - 0.5) * 0.22, Math.random() * 3, (Math.random() - 0.5) * 0.22);
+      spire.castShadow = true;
+      spire.receiveShadow = true;
+      this.scene.add(spire);
+      if (this.physics) this.physics.addStaticCylinder(x, y, z, 1.2, h);
+    }
+
+    // 6. 南：古代の異星遺跡「ワーデン神殿」（砂岩オベリスク列柱＋浮遊する古代オーブ！）
+    const rx = 15, rz = 145;
+    const ry = getTerrainY(rx, rz);
+    const ruinMat = new THREE.MeshStandardMaterial({ color: 0xc29b6c, roughness: 0.85 });
+    const ruinFloor = new THREE.Mesh(new THREE.CylinderGeometry(14, 15.5, 0.7, 8), ruinMat);
+    ruinFloor.position.set(rx, ry + 0.35, rz);
+    ruinFloor.receiveShadow = true;
+    this.scene.add(ruinFloor);
+    if (this.physics) this.physics.addStaticBox(rx, ry, rz, 24, 0.7, 24, 0, 'ruins', false);
+
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const px = rx + Math.cos(a) * 11;
+      const pz = rz + Math.sin(a) * 11;
+      const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.95, 11.5, 4), ruinMat);
+      obelisk.position.set(px, ry + 6.0, pz);
+      obelisk.castShadow = true;
+      this.scene.add(obelisk);
+      if (this.physics) this.physics.addStaticCylinder(px, ry, pz, 0.9, 11.5);
+    }
+    const altar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 1.8, 6), ruinMat);
+    altar.position.set(rx, ry + 1.4, rz);
+    this.scene.add(altar);
+    this.wardenOrb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.35, 0),
+      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x38bdf8, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.15 })
+    );
+    this.wardenOrb.position.set(rx, ry + 4.4, rz);
+    this.scene.add(this.wardenOrb);
+    const ruinLight = new THREE.PointLight(0xfbbf24, 7, 38);
+    ruinLight.position.set(rx, ry + 5.5, rz);
+    this.scene.add(ruinLight);
+
+    // 7. 東：放棄された前哨基地（先発探査隊が残した中に入れるシェルター小屋！）
+    const ox = 140, oz = -5;
+    const oy = getTerrainY(ox, oz);
+    const outpost = createBuildingMesh('habitat', false);
+    outpost.position.set(ox, oy, oz);
+    this.scene.add(outpost);
+    const oldSolar = createBuildingMesh('solar', false);
+    oldSolar.position.set(ox + 5.5, getTerrainY(ox + 5.5, oz - 2), oz - 2);
+    oldSolar.rotation.z = 0.25;
+    this.scene.add(oldSolar);
+    const outBeacon = new THREE.PointLight(0xf97316, 6, 36);
+    outBeacon.position.set(ox, oy + 4.5, oz);
+    this.scene.add(outBeacon);
+    this.outpostBounds = { x: ox, y: oy, z: oz, halfX: 2.0, halfZ: 2.0, height: 2.8 };
+    this.outpostDoors = outpost.userData.doors || [];
+    this.outpostPos = new THREE.Vector3(ox, oy, oz);
+    if (this.physics) {
+      const oo = 'outpost';
+      this.physics.addStaticBox(ox, oy, oz, 4.0, 0.2, 4.0, 0, oo, false);
+      this.physics.addStaticBox(ox, oy + 2.8, oz, 4.0, 0.22, 4.0, 0, oo, false);
+      this.physics.addStaticBox(ox - 1.92, oy + 0.15, oz, 0.2, 2.75, 4.0, 0, oo, true);
+      this.physics.addStaticBox(ox + 1.92, oy + 0.15, oz, 0.2, 2.75, 4.0, 0, oo, true);
+      this.physics.addStaticRamp(ox, oy - 1.0, oz + 2.5, 2.3, 1.2, 1.6, 0, oo);
+      this.physics.addStaticRamp(ox, oy - 1.0, oz - 2.5, 2.3, 1.2, 1.6, Math.PI, oo);
+    }
+
+    // GPSレーダー＆コンパス用ランドマーク登録
+    this.landmarks = [
+      { name: '墜落母船', icon: '🚢', x: wx, z: wz, color: '#f97316' },
+      { name: 'イリジウム洞窟', icon: '💎', x: cx, z: cz, color: '#ff4d5a' },
+      { name: 'ウラン渓谷', icon: '☢️', x: ux, z: uz, color: '#4ade80' },
+      { name: 'アルミの丘', icon: '🪙', x: alX, z: alZ, color: '#cbd5e1' },
+      { name: '古代遺跡', icon: '🏛️', x: rx, z: rz, color: '#fbbf24' },
+      { name: '前哨基地', icon: '⛺', x: ox, z: oz, color: '#38bdf8' },
+      { name: '砂の滝', icon: '🏜️', x: sfX, z: sfZ, color: '#e6b87a' }
+    ];
   }
 
   // 原作名物：惑星各地＆墜落船・ポッド内に配置された「青い補給クレート」
@@ -1135,7 +1282,13 @@ export class PlanetWorld3D {
       // 4. 秘密の「黄金のクレート」（原作の超レア探索アイテム：超合金＋チップ！）
       { id: 'gold_wreck', x: 95, y: wy, z: 93, golden: true, loot: { superAlloy: 3, microchip: 1, spaceFood: 2 } },
       { id: 'gold_arch', x: -120, y: null, z: 115, golden: true, loot: { superAlloy: 3, iridium: 2, microchip: 1 } },
-      { id: 'gold_ice', x: -110, y: null, z: -98, golden: true, loot: { superAlloy: 3, uranium: 2, microchip: 1 } }
+      { id: 'gold_ice', x: -110, y: null, z: -98, golden: true, loot: { superAlloy: 3, uranium: 2, microchip: 1 } },
+      // 5. 新ランドマーク専用クレート（イリジウム洞窟・アルミの丘・古代遺跡・前哨基地・ウラン渓谷！）
+      { id: 'crate_iri_cave', x: 92, y: null, z: -85, loot: { iridium: 4, superAlloy: 2, o2Capsule: 2 } },
+      { id: 'crate_al_hills', x: -110, y: null, z: 10, loot: { aluminum: 5, titanium: 3, microchip: 1 } },
+      { id: 'gold_ruins', x: 15, y: getTerrainY(15, 145) + 0.7, z: 141, golden: true, loot: { superAlloy: 4, microchip: 2, seed: 3 } },
+      { id: 'crate_outpost', x: 140, y: getTerrainY(140, -5) + 0.22, z: -6, loot: { spaceFood: 3, waterBottle: 3, microchip: 1, aluminum: 2 } },
+      { id: 'crate_uranium', x: -115, y: null, z: -102, loot: { uranium: 4, superAlloy: 2, o2Capsule: 2 } }
     ];
 
     for (const s of specs) {
@@ -1815,6 +1968,13 @@ export class PlanetWorld3D {
     if (this.podDoor) {
       animateDoor(this.podDoor, this.podDoor.worldPos, true);
     }
+    if (this.outpostDoors && this.outpostPos) {
+      const tmpO = new THREE.Vector3();
+      for (const od of this.outpostDoors) {
+        tmpO.copy(od.localPos).add(this.outpostPos);
+        animateDoor(od, tmpO, true);
+      }
+    }
 
     const tmpWorld = new THREE.Vector3();
     for (const b of this.placedBuildings) {
@@ -1829,7 +1989,7 @@ export class PlanetWorld3D {
 
   // プレイヤーが屋内（ポッド・居住モジュール・保護ドーム）にいるか判定
   isPlayerIndoors(pos) {
-    // 1. 宇宙ポッド内
+    // 1. 着陸ポッド内・放棄された前哨基地内
     if (this.podBounds) {
       const pb = this.podBounds;
       if (
@@ -1839,6 +1999,17 @@ export class PlanetWorld3D {
         pos.y < pb.y + pb.height - 0.2
       ) {
         return { indoors: true, name: '着陸ポッド内' };
+      }
+    }
+    if (this.outpostBounds) {
+      const ob = this.outpostBounds;
+      if (
+        Math.abs(pos.x - ob.x) < ob.halfX &&
+        Math.abs(pos.z - ob.z) < ob.halfZ &&
+        pos.y >= ob.y - 0.1 &&
+        pos.y < ob.y + ob.height
+      ) {
+        return { indoors: true, name: '放棄された前哨基地内' };
       }
     }
     // 2. 設置済み居住モジュール・ガラス居住区・保護ドーム内
@@ -2035,6 +2206,23 @@ export class PlanetWorld3D {
       this.auroraMesh.rotation.y += dt * 0.04;
       const hue = (0.42 + Math.sin(this.time * 0.25) * 0.14 + 1) % 1;
       this.auroraMat.color.setHSL(hue, 0.85, 0.6);
+    }
+
+    // 古代ワーデン神殿オーブ回転＆南西「砂の滝 → ターコイズの滝」アニメーション！
+    if (this.wardenOrb) {
+      this.wardenOrb.rotation.y += dt * 1.1;
+      this.wardenOrb.position.y += Math.sin(this.time * 2.2) * dt * 0.35;
+    }
+    if (this.sandfallPoints) {
+      const isWater = tVal >= 1250;
+      this.sandfallMat.color.setHex(isWater ? 0x38bdf8 : 0xe6b87a);
+      const sp = this.sandfallPoints.geometry.attributes.position;
+      for (let i = 0; i < sp.count; i++) {
+        let sy = sp.getY(i) - dt * (isWater ? 14 : 9);
+        if (sy < this.sandfallBaseY) sy = this.sandfallBaseY + 21;
+        sp.setY(i, sy);
+      }
+      sp.needsUpdate = true;
     }
 
     // 仲間ウーパー（STAGE 7〜STAGE 12〜14 で賑やかに！）
